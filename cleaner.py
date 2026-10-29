@@ -1,0 +1,912 @@
+import re
+
+from scraper import (
+    CHARACTERS_FILE,
+    INFOBOXES_FILE,
+    load_json,
+    page_name_from_url,
+    save_json,
+)
+
+CLEAN_FILE = "data/characters.json"
+
+# Character list field -> our field name. Fields not listed keep their name.
+LIST_FIELD_RENAMES = {
+    "type": "non_canon_type",
+    "number": "non_canon_number",
+}
+
+# Wiki infobox field -> our field name. Fields not listed here are dropped.
+FIELD_MAP = {
+    "status": "status",
+    "jname": "japanese_name",
+    "birthname": "birth_name",
+    "alias": "aliases",
+    "epithet": "epithets",
+    "occupation": "occupations",
+    "affiliation": "affiliations",
+    "residence": "residences",
+    "origin": "origin",
+    "homeland": "origin",
+    "birth": "birthday",
+    "birthday": "birthday",
+    "age": "age",
+    "age2": "age_at_death",
+    "height": "height",
+    "blood type": "blood_type",
+    "bounty": "bounty",
+    "dfname": "devil_fruit_name",
+    "dfename": "devil_fruit_english_name",
+    "dftype": "devil_fruit_type",
+    "dfname2": "devil_fruit_name_2",
+    "dfename2": "devil_fruit_english_name_2",
+    "dftype2": "devil_fruit_type_2",
+    "jva": "japanese_voice_actors",
+    "liveaction": "live_action_actors",
+    "doriki": "doriki",
+}
+
+# Fields that should contain a plain whole number
+NUMBER_FIELDS = ["chapter", "episode", "year", "non_canon_number"]
+
+# Raw status -> clean status
+STATUS_MAP = {
+    "Alive": "Alive",
+    "Deceased": "Deceased",
+    "Unknown": "Unknown",
+    "Destroyed": "Deceased",  # Going Merry
+    "Active": "Alive",  # Queen Mama Chanter
+}
+
+# XF must come before X, otherwise 'XF' would be read as 'X'
+BLOOD_TYPES = ["XF", "F", "S", "X"]
+
+DEVIL_FRUIT_CLASSES = ["Paramecia", "Zoan", "Logia", "Unknown"]
+DEVIL_FRUIT_SUBTYPES = ["Mythical", "Ancient"]
+
+# Fields with several equal entries, each with name, sub, former and notes.
+# Entries are separated by ';' or ','.
+LIST_FIELDS = ["affiliations", "occupations"]
+
+# Like LIST_FIELDS, but a comma means 'lies in': 'Flower Capital , Wano Country'
+PLACE_FIELDS = ["residences", "origin"]
+
+# Like LIST_FIELDS, but on shared pages each entry may belong to one member only
+CAST_FIELDS = ["japanese_voice_actors", "live_action_actors"]
+
+# Fields only shown to the user, stored as plain lists of names
+DISPLAY_LIST_FIELDS = ["aliases", "epithets"]
+
+# Entries whose commas belong to the name and must not be split
+NO_SPLIT_PREFIXES = ("Caretaker of", "guardian of")
+
+# Bracket notes meaning the entry no longer applies (compared in lower case)
+FORMER_NOTES = {
+    "former",
+    "formerly",
+    "disbanded",
+    "dissolved",
+    "defected",
+    "resigned",
+    "retired",
+    "revoked",
+    "betrayed",
+    "in life",
+    "promoted",
+    "demoted",
+}
+
+# Bracket notes describing the kind of entry, kept for later decisions
+OTHER_NOTES = {
+    "undercover",
+    "cover",
+    "espionage",
+    "double agent",
+    "ruse",
+    "secret",
+    "clandestine",
+    "temporary",
+    "temporarily",
+    "self-proclaimed",
+    "self proclaimed",
+    "acting",
+    "semi-retired",
+    "movie",
+    "filler",
+    "anime only",
+    "post mortem",
+    "post-mortem",
+    "pre-timeskip",
+    "illegitimate",
+    "descended",
+    "supporter",
+    "fictional",
+    "rumored",
+    "soul",
+    "public",
+}
+
+# Variants of the same note -> one spelling
+NOTE_ALIASES = {
+    "temporarily": "temporary",
+    "self proclaimed": "self-proclaimed",
+    "post-mortem": "post mortem",
+}
+
+# Words before a number that make it approximate, longest first
+QUALIFIER_WORDS = [
+    ("at least", "+"),
+    ("more than", "+"),
+    ("over", "+"),
+    ("less than", "-"),
+    ("younger than", "-"),
+    ("under", "-"),
+    ("almost", "-"),
+    ("approximately", "±"),
+    ("roughly", "±"),
+    ("around", "±"),
+    ("about", "±"),
+]
+
+# Height entries that describe the current height
+CURRENT_HEIGHT_TAGS = ["after timeskip", "post-timeskip", "post timeskip", "current"]
+
+# Shared pages with one combined height: page -> member it belongs to
+COMBINED_HEIGHT_OWNERS = {"Baskerville": "And"}
+
+MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+# Order of the fields in the clean file, grouped by topic
+FIELD_ORDER = [
+    # Identity
+    "name",
+    "page",
+    "url",
+    "canon",
+    "japanese_name",
+    "birth_name",
+    "aliases",
+    "epithets",
+    # Debut
+    "year",
+    "chapter",
+    "episode",
+    "non_canon_type",
+    "non_canon_number",
+    "non_canon_source",
+    # Person
+    "status",
+    "age",
+    "age_qualifier",
+    "height",
+    "height_qualifier",
+    "blood_type",
+    "blood_type_extra",
+    "birthday_month",
+    "birthday_day",
+    "birthday_note",
+    # Places
+    "origin",
+    "residences",
+    # Groups and roles
+    "affiliations",
+    "occupations",
+    # Strength
+    "bounty",
+    "bounty_qualifier",
+    "bounty_is_equivalent",
+    "doriki",
+    # Devil fruits
+    "devil_fruit_name",
+    "devil_fruit_english_name",
+    "devil_fruit_class",
+    "devil_fruit_subtype",
+    "devil_fruit_artificial",
+    "devil_fruit_name_2",
+    "devil_fruit_english_name_2",
+    "devil_fruit_class_2",
+    "devil_fruit_subtype_2",
+    "devil_fruit_artificial_2",
+    # Cast
+    "japanese_voice_actors",
+    "live_action_actors",
+]
+
+# Japanese characters (hiragana, katakana, kanji)
+JAPANESE_PATTERN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+
+# A complete bracket expression like '( ... )'
+BRACKET_PATTERN = re.compile(r"\([^)]*\)")
+
+# A number like '3,000,000,000' or '156.6'
+NUMBER_PATTERN = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+# A range like '12-13'
+RANGE_PATTERN = re.compile(r"\d\s*-\s*\d")
+
+
+# --- Stage 1: merge list and infobox ---
+
+
+def empty_to_none(value):
+    """Turn empty strings into None, leave everything else unchanged."""
+    if value == "":
+        return None
+    return value
+
+
+def select_fields(infobox):
+    """Keep only the wanted infobox fields, renamed. Missing fields become None."""
+    result = dict.fromkeys(FIELD_MAP.values())
+    for wiki_key, value in infobox.items():
+        new_key = FIELD_MAP.get(wiki_key)
+        if new_key is not None:
+            result[new_key] = empty_to_none(value)
+    return result
+
+
+def merge_character(character, infoboxes):
+    """Combine a character from the list with its infobox."""
+    merged = {}
+    for key, value in character.items():
+        new_key = LIST_FIELD_RENAMES.get(key, key)
+        merged[new_key] = empty_to_none(value)
+
+    url = character["url"]
+    page = page_name_from_url(url) if url else None
+    merged["page"] = page
+
+    # Links to a section of another page carry that page's infobox, not the character's
+    infobox = {}
+    if page is not None and "#" not in page:
+        infobox = infoboxes.get(page, {})
+
+    merged.update(select_fields(infobox))
+    return merged
+
+
+def merge_duplicates(characters):
+    """Merge characters that appear in both lists (same name and page)."""
+    by_key = {}
+    for character in characters:
+        key = (character["name"], character["page"])
+        if key not in by_key:
+            by_key[key] = character
+            continue
+
+        # Fill gaps of the first entry with values from the duplicate
+        existing = by_key[key]
+        for field, value in character.items():
+            if existing[field] is None and value is not None:
+                existing[field] = value
+        existing["canon"] = existing["canon"] or character["canon"]
+        print(f"Merged duplicate: {character['name']}")
+
+    return list(by_key.values())
+
+
+# --- Helpers used by several cleaning steps ---
+
+
+def is_member_name(text, name):
+    """True if text names this character, e.g. 'Nutmeg' for 'Charlotte Nutmeg'."""
+    return name == text or name.endswith(" " + text)
+
+
+def value_for_member(value, name):
+    """Pick 'XF' for And from 'Bas: X ; And: XF'. None if the name is missing."""
+    per_member = {}
+    for part in value.split(";"):
+        member, _, member_value = part.partition(":")
+        per_member[member.strip()] = member_value.strip()
+    return per_member.get(name)
+
+
+def bracket_tokens(text):
+    """All comma separated parts inside brackets: '19 (Mozu, debut)' -> ['Mozu', 'debut']."""
+    tokens = []
+    for content in re.findall(r"\(([^)]*)\)", text):
+        tokens.extend(token.strip() for token in content.split(","))
+    return tokens
+
+
+def names_any(text, names):
+    """True if the brackets of text name any of the given characters."""
+    return any(is_member_name(token, name) for token in bracket_tokens(text) for name in names)
+
+
+def split_outside_brackets(text, separators):
+    """Split at separators, but not inside brackets: 'A (x, y), B' -> ['A (x, y)', 'B']."""
+    parts = []
+    current = ""
+    depth = 0
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(depth - 1, 0)
+
+        if char in separators and depth == 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += char
+    parts.append(current)
+    return [part.strip() for part in parts if part.strip()]
+
+
+def split_entries(value):
+    """Split 'A ; ; B' into ['A', 'B']."""
+    return [part.strip() for part in value.split(";") if part.strip()]
+
+
+def tidy_number(number):
+    """Turn 42.0 into 42, keep 156.6 as it is."""
+    if number == int(number):
+        return int(number)
+    return number
+
+
+def parse_number(text):
+    """Read 'At least 1,000,000' as (1000000, '+'), '12-13' as (12.5, '±')."""
+    text = text.strip()
+    numbers = NUMBER_PATTERN.findall(text)
+    if not numbers:
+        return None, None
+    values = [float(number.replace(",", "")) for number in numbers]
+
+    if RANGE_PATTERN.search(text) and len(values) >= 2:
+        return tidy_number((values[0] + values[1]) / 2), "±"
+
+    qualifier = None
+    lower = text.lower()
+    for word, symbol in QUALIFIER_WORDS:
+        if lower.startswith(word):
+            qualifier = symbol
+            break
+    if re.search(r"\d\+", text):  # like '1,000+'
+        qualifier = "+"
+
+    return tidy_number(values[0]), qualifier
+
+
+# --- Stage 2: clean individual fields ---
+
+
+def to_int(value, field, name):
+    """Turn '0551' into 551. Anything that is not only digits becomes None."""
+    if value is None:
+        return None
+    if value.isdigit():
+        return int(value)
+    print(f"Dropped {field} of {name}: {value!r}")
+    return None
+
+
+def clean_numbers(character):
+    """Convert all plain number fields of a character."""
+    for field in NUMBER_FIELDS:
+        character[field] = to_int(character[field], field, character["name"])
+
+
+def clean_status(character):
+    """Reduce the status to Alive, Deceased or Unknown."""
+    value = character["status"]
+    if value is None:
+        return
+    if value not in STATUS_MAP:
+        print(f"Unknown status of {character['name']}: {value!r}")
+        character["status"] = None
+        return
+    character["status"] = STATUS_MAP[value]
+
+
+def parse_blood_type(text):
+    """Split 'S (RH-)' into ('S', 'RH-') and 'F' into ('F', None)."""
+    text = text.strip()
+    for base in BLOOD_TYPES:
+        if text.startswith(base):
+            extra = text[len(base):].strip(" ()")
+            return base, extra or None
+    return None, None
+
+
+def clean_blood_type(character):
+    """Split the blood type into base type and extra note."""
+    value = character["blood_type"]
+    character["blood_type_extra"] = None
+    if value is None:
+        return
+
+    # Shared pages list one type per member, like 'Bas: X ; And: XF'
+    if ":" in value:
+        value = value_for_member(value, character["name"])
+        if value is None:
+            print(f"No own blood type found for {character['name']}")
+            character["blood_type"] = None
+            return
+
+    base, extra = parse_blood_type(value)
+    if base is None:
+        print(f"Unknown blood type of {character['name']}: {value!r}")
+    character["blood_type"] = base
+    character["blood_type_extra"] = extra
+
+
+def clean_birthday(character, page_members):
+    """Split 'May 5th (Children's Day)' into month 5, day 5 and a note."""
+    value = character.pop("birthday")
+    character["birthday_month"] = None
+    character["birthday_day"] = None
+    character["birthday_note"] = None
+    if value is None:
+        return
+
+    # Shared pages may list one birthday per member, like 'Bas: March 30th ; ...'
+    if ":" in value:
+        value = value_for_member(value, character["name"])
+        if value is None:
+            return
+
+    entries = split_entries(value)
+
+    # Shared pages may name the member in brackets, like 'January 7th (Mozu)'
+    members = page_members.get(character["page"], [])
+    if len(members) >= 2 and any(names_any(e, members) for e in entries):
+        entries = [e for e in entries if names_any(e, [character["name"]])]
+
+    if not entries:
+        return
+
+    # The first entry is the main birthday, later ones come from other sources
+    entry = entries[0]
+    match = re.search(r"(" + "|".join(MONTHS) + r")\s+(\d+)", entry)
+    if match is None:
+        print(f"Unknown birthday of {character['name']}: {value!r}")
+        return
+
+    character["birthday_month"] = MONTHS.index(match.group(1)) + 1
+    character["birthday_day"] = int(match.group(2))
+
+    # Remaining bracket text is a note like 'Children's Day', member names excluded
+    notes = [
+        token
+        for token in bracket_tokens(entry)
+        if token and not any(is_member_name(token, m) for m in members)
+    ]
+    character["birthday_note"] = ", ".join(notes) or None
+
+
+def clean_names(character, page_members):
+    """Drop group names on shared pages, remove brackets from the birth name."""
+    if len(page_members.get(character["page"], [])) >= 2:
+        character["japanese_name"] = None
+        character["birth_name"] = None
+        return
+
+    if character["birth_name"] is not None:
+        character["birth_name"] = BRACKET_PATTERN.sub("", character["birth_name"]).strip()
+
+
+def parse_devil_fruit_type(text):
+    """Split 'Mythical Zoan ( Artificial )' into ('Zoan', 'Mythical', True)."""
+    if text is None:
+        return None, None, None
+
+    # Luffy: officially listed as Paramecia, actually a Mythical Zoan.
+    # The true type comes after the separator.
+    if ";" in text:
+        text = text.split(";")[-1]
+
+    words = text.replace("(", " ").replace(")", " ").split()
+
+    fruit_class = None
+    for candidate in DEVIL_FRUIT_CLASSES:
+        if candidate in words:
+            fruit_class = candidate
+
+    subtype = None
+    for candidate in DEVIL_FRUIT_SUBTYPES:
+        if candidate in words:
+            subtype = candidate
+
+    artificial = "Artificial" in words
+    return fruit_class, subtype, artificial
+
+
+def clean_devil_fruit(character, suffix=""):
+    """Replace devil_fruit_type with class, subtype and artificial."""
+    value = character.pop("devil_fruit_type" + suffix)
+    fruit_class, subtype, artificial = parse_devil_fruit_type(value)
+
+    if value is not None and fruit_class is None:
+        print(f"Unknown devil fruit type of {character['name']}: {value!r}")
+
+    character["devil_fruit_class" + suffix] = fruit_class
+    character["devil_fruit_subtype" + suffix] = subtype
+    character["devil_fruit_artificial" + suffix] = artificial
+
+
+def clean_devil_fruit_names(character, suffix=""):
+    """Keep one name per fruit: the true name if given, else the first variant."""
+    for field in ["devil_fruit_name" + suffix, "devil_fruit_english_name" + suffix]:
+        value = character[field]
+        if value is None:
+            continue
+
+        entries = split_entries(value)
+
+        # A variant written completely in brackets is the true name (Luffy)
+        true_names = [entry for entry in entries if entry.startswith("(")]
+        if true_names:
+            name = true_names[-1].strip("() ")
+        else:
+            name = BRACKET_PATTERN.sub("", entries[0]).strip()
+
+        character[field] = name or None
+
+
+def is_translation(text):
+    """True for bracket contents that only translate the entry."""
+    lower = text.lower()
+    return (
+        JAPANESE_PATTERN.search(text) is not None
+        or lower.startswith("viz")
+        or "english versions" in lower
+    )
+
+
+def parse_list_entry(text):
+    """Split 'Beasts Pirates (Tobiroppo , former)' into name, sub, former and notes."""
+    brackets = re.findall(r"\(([^)]*)\)", text)
+    name = BRACKET_PATTERN.sub("", text).strip()
+
+    subs = []
+    former = False
+    notes = []
+
+    for content in brackets:
+        if is_translation(content):
+            continue
+        for token in content.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            lower = token.lower()
+            if lower in FORMER_NOTES:
+                former = True
+            elif lower.startswith("formerly "):
+                notes.append(token)
+            elif lower in OTHER_NOTES:
+                notes.append(NOTE_ALIASES.get(lower, lower))
+            else:
+                subs.append(token)
+
+    return {
+        "name": name,
+        "sub": ", ".join(subs) or None,
+        "former": former,
+        "notes": notes,
+    }
+
+
+def clean_list_field(character, field):
+    """Turn 'A ; B (former), C' into a list of structured entries."""
+    value = character[field]
+    if value is None:
+        return
+
+    entries = []
+    for part in split_entries(value):
+        # Commas usually separate entries too, except in a few long names
+        if part.startswith(NO_SPLIT_PREFIXES):
+            pieces = [part]
+        else:
+            pieces = split_outside_brackets(part, ",")
+
+        for piece in pieces:
+            entry = parse_list_entry(piece)
+            if entry["name"]:
+                entries.append(entry)
+
+    character[field] = entries or None
+
+
+def clean_place_field(character, field):
+    """Like a list field, but 'Flower Capital , Wano Country' is one place in another."""
+    value = character[field]
+    if value is None:
+        return
+
+    entries = []
+    for part in split_entries(value):
+        entry = parse_list_entry(part)
+
+        # The last part is the largest region, the others lie inside it
+        pieces = [piece.strip() for piece in entry["name"].split(",") if piece.strip()]
+        if not pieces:
+            continue
+        entry["name"] = pieces[-1]
+        subs = pieces[:-1]
+        if entry["sub"]:
+            subs.append(entry["sub"])
+        entry["sub"] = ", ".join(subs) or None
+
+        entries.append(entry)
+
+    character[field] = entries or None
+
+
+def clean_cast_field(character, field, page_members, all_names):
+    """Like a list field, but keep only actors meant for this member on shared pages."""
+    clean_list_field(character, field)
+    entries = character[field]
+    if entries is None:
+        return
+
+    members = page_members.get(character["page"], [])
+    shared = len(members) >= 2
+
+    kept = []
+    for entry in entries:
+        # A label in front, like 'Bas: Mahito Ōba' or 'Movie 1: Shinsuke Kasai'
+        if ":" in entry["name"]:
+            label, _, rest = entry["name"].partition(":")
+            label, rest = label.strip(), rest.strip()
+            if shared and any(is_member_name(label, n) for n in all_names):
+                if not is_member_name(label, character["name"]):
+                    continue
+            else:
+                entry["sub"] = ", ".join(s for s in [label, entry["sub"]] if s)
+            entry["name"] = rest
+            if not rest:
+                continue
+
+        if not shared or entry["sub"] is None:
+            kept.append(entry)
+            continue
+
+        parts = [part.strip() for part in entry["sub"].split(",")]
+        named_parts = [
+            part for part in parts if any(is_member_name(part, n) for n in all_names)
+        ]
+
+        # No character named in the brackets: the actor belongs to everyone
+        if not named_parts:
+            kept.append(entry)
+            continue
+
+        # Character named: keep only if it is this one, without the name as sub
+        if any(is_member_name(part, character["name"]) for part in named_parts):
+            other_parts = [part for part in parts if part not in named_parts]
+            entry["sub"] = ", ".join(other_parts) or None
+            kept.append(entry)
+
+    character[field] = kept or None
+
+
+def clean_display_list(character, field):
+    """Turn '"Whitebeard" ( 白ひげ , ...) ; ; "..."' into a plain list of names."""
+    value = character[field]
+    if value is None:
+        return
+
+    names = []
+    for part in value.split(";"):
+        part = BRACKET_PATTERN.sub("", part)
+        part = part.split("(")[0]  # remove broken brackets without an end
+        part = part.replace(")", "").replace('"', "").strip()
+        if part:
+            names.append(part)
+
+    character[field] = names or None
+
+
+def clean_age(character, page_members):
+    """Reduce age (or age at death) to the current biological age."""
+    age_at_death = character.pop("age_at_death")
+    value = age_at_death or character["age"]
+    character["age"] = None
+    character["age_qualifier"] = None
+    if value is None:
+        return
+
+    # Shared pages may list one age per member, like 'Bas: 48 ; And: 53'
+    if ":" in value:
+        value = value_for_member(value, character["name"])
+        if value is None:
+            return
+
+    entries = [e for e in split_entries(value) if "estimated" not in e.lower()]
+
+    # Shared pages may name the member in brackets, like '19 (Mozu, debut)'
+    members = page_members.get(character["page"], [])
+    if len(members) >= 2 and any(names_any(e, members) for e in entries):
+        entries = [e for e in entries if names_any(e, [character["name"]])]
+
+    if not entries:
+        return
+
+    # The last entry is the most recent one
+    entry = entries[-1]
+
+    biological = re.search(r"biologically\s+(\d+)", entry)
+    if biological:
+        character["age"] = int(biological.group(1))
+        return
+
+    # Numbers in brackets ('born 42 years ago') are not the age itself
+    number, qualifier = parse_number(BRACKET_PATTERN.sub("", entry))
+    character["age"] = number
+    character["age_qualifier"] = qualifier
+
+
+def select_height_entry(entries):
+    """Pick the entry describing the current height."""
+    for entry in entries:
+        if any(tag in entry.lower() for tag in CURRENT_HEIGHT_TAGS):
+            return entry
+
+    # Entries like '192 cm (age 39) ; 130 cm (age 13)': take the oldest age
+    aged = []
+    for entry in entries:
+        match = re.search(r"\(age (\d+)\)", entry)
+        if match:
+            aged.append((int(match.group(1)), entry))
+    if aged:
+        return max(aged)[1]
+
+    return entries[0]
+
+
+def clean_height(character):
+    """Reduce the height to the current value in cm."""
+    value = character["height"]
+    character["height"] = None
+    character["height_qualifier"] = None
+    if value is None:
+        return
+
+    # A combined height only belongs to the member carrying the others
+    if "combined" in value.lower():
+        owner = COMBINED_HEIGHT_OWNERS.get(character["page"])
+        if owner != character["name"]:
+            return
+
+    entry = select_height_entry(split_entries(value))
+    outside = BRACKET_PATTERN.sub("", entry)
+    number, qualifier = parse_number(outside)
+    if number is None:
+        print(f"Unknown height of {character['name']}: {value!r}")
+        return
+
+    # Values in metres, like '400 m'
+    if re.search(r"\d\s*m\b", outside):
+        number = tidy_number(round(number * 100, 2))
+
+    character["height"] = number
+    character["height_qualifier"] = qualifier
+
+
+def clean_bounty(character):
+    """Reduce the bounty to its highest value."""
+    value = character["bounty"]
+    character["bounty"] = None
+    character["bounty_qualifier"] = None
+    character["bounty_is_equivalent"] = None
+    if value is None:
+        return
+
+    best = None
+    for entry in split_entries(value):
+        # A number outside brackets is a real bounty
+        number, qualifier = parse_number(BRACKET_PATTERN.sub("", entry))
+        from_bracket = False
+
+        # A number only inside brackets is a Marine's bounty equivalent
+        if number is None:
+            number, qualifier = parse_number(entry.replace("(", " ").replace(")", " "))
+            from_bracket = number is not None
+
+        if number is not None and (best is None or number > best[0]):
+            best = (number, qualifier, from_bracket)
+
+    if best is None:
+        if "unknown" in value.lower():
+            character["bounty"] = "Unknown"
+        else:
+            print(f"Unknown bounty of {character['name']}: {value!r}")
+        return
+
+    character["bounty"], character["bounty_qualifier"], character["bounty_is_equivalent"] = best
+
+
+def clean_doriki(character):
+    """Turn the doriki into a number."""
+    value = character["doriki"]
+    if value is not None:
+        character["doriki"], _ = parse_number(value)
+
+
+# --- Stage 3: steps that need all characters at once ---
+
+
+def singularize_occupations(characters):
+    """Turn 'Pirates' into 'Pirate' if the singular occurs elsewhere."""
+    all_occupations = {
+        entry["name"] for c in characters for entry in c["occupations"] or []
+    }
+
+    for c in characters:
+        for entry in c["occupations"] or []:
+            name = entry["name"]
+            # 'Princess' and similar words end with 'ss' but are not plurals
+            if not name.endswith("s") or name.endswith("ss"):
+                continue
+            for singular in [name[:-1], name[:-2]]:
+                if singular in all_occupations:
+                    entry["name"] = singular
+                    break
+
+
+def order_fields(character):
+    """Return the character with its fields in FIELD_ORDER."""
+    unexpected = set(character) - set(FIELD_ORDER)
+    if unexpected:
+        print(f"Fields missing in FIELD_ORDER: {sorted(unexpected)}")
+    return {field: character.get(field) for field in FIELD_ORDER}
+
+
+# --- Main ---
+
+
+def clean():
+    """Build the clean character file from the raw data."""
+    characters = load_json(CHARACTERS_FILE, [])
+    infoboxes = load_json(INFOBOXES_FILE, {})
+
+    merged = [merge_character(c, infoboxes) for c in characters]
+    merged = merge_duplicates(merged)
+
+    # Which characters share a page, for fields that name single members
+    page_members = {}
+    for character in merged:
+        page_members.setdefault(character["page"], []).append(character["name"])
+
+    all_names = [character["name"] for character in merged]
+
+    for character in merged:
+        clean_numbers(character)
+        clean_status(character)
+        clean_blood_type(character)
+        clean_birthday(character, page_members)
+        clean_names(character, page_members)
+        clean_devil_fruit(character)
+        clean_devil_fruit(character, suffix="_2")
+        clean_devil_fruit_names(character)
+        clean_devil_fruit_names(character, suffix="_2")
+        for field in LIST_FIELDS:
+            clean_list_field(character, field)
+        for field in PLACE_FIELDS:
+            clean_place_field(character, field)
+        for field in CAST_FIELDS:
+            clean_cast_field(character, field, page_members, all_names)
+        for field in DISPLAY_LIST_FIELDS:
+            clean_display_list(character, field)
+        clean_age(character, page_members)
+        clean_height(character)
+        clean_bounty(character)
+        clean_doriki(character)
+
+    singularize_occupations(merged)
+    merged = [order_fields(c) for c in merged]
+
+    save_json(CLEAN_FILE, merged)
+    print(f"Saved {len(merged)} characters")
+
+
+if __name__ == "__main__":
+    clean()
