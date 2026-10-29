@@ -154,6 +154,9 @@ CURRENT_HEIGHT_TAGS = ["after timeskip", "post-timeskip", "post timeskip", "curr
 # Shared pages with one combined height: page -> member it belongs to
 COMBINED_HEIGHT_OWNERS = {"Baskerville": "And"}
 
+# Height units -> factor to convert into cm
+HEIGHT_UNITS = {"km": 100000, "m": 100, "cm": 1, "mm": 0.1}
+
 MONTHS = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -783,10 +786,13 @@ def clean_height(character):
         print(f"Unknown height of {character['name']}: {value!r}")
         return
 
-    # Values in metres, like '400 m'
-    if re.search(r"\d\s*m\b", outside):
-        number = tidy_number(round(number * 100, 2))
+    # Find the unit right after a number, like '5 km' or '729cm'
+    unit = re.search(r"\d\s*(km|cm|mm|m)\b", outside)
+    if unit is None:
+        print(f"Unknown height unit of {character['name']}: {value!r}")
+        return
 
+    number = tidy_number(round(number * HEIGHT_UNITS[unit.group(1)], 2))
     character["height"] = number
     character["height_qualifier"] = qualifier
 
