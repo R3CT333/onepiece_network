@@ -323,7 +323,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -5461,7 +5461,7 @@
       {
         "name": "Kazunari Tanaka",
         "sub": "Episode 484 - 513",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -5950,7 +5950,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -9722,7 +9722,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -12101,7 +12101,7 @@
       {
         "name": "Kazunari Tanaka",
         "sub": "Episode 754-761",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -15001,7 +15001,7 @@
       {
         "name": "Unshō Ishizuka",
         "sub": "Episode 398 - 751",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -16936,7 +16936,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       }
@@ -17326,7 +17326,7 @@
         "notes": []
       },
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -19378,13 +19378,13 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Gunmen, Gatling Gun Users",
         "former": false,
         "notes": []
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gatling Gun Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -20492,7 +20492,7 @@
     "transgender": null,
     "races": [
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -21424,7 +21424,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -21540,7 +21540,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -21605,7 +21605,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -22614,7 +22614,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -23103,13 +23103,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Longlegs",
+        "name": "Hybrids",
         "sub": "Longleg Hybrids",
         "former": false,
         "notes": []
@@ -23220,13 +23220,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Longlegs",
+        "name": "Hybrids",
         "sub": "Longleg Hybrids",
         "former": false,
         "notes": []
@@ -24277,7 +24277,7 @@
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -24648,7 +24648,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -24960,7 +24960,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -25209,7 +25209,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -25358,7 +25358,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -25641,7 +25641,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -26552,13 +26552,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Longarms",
         "sub": "Longarm Hybrids",
         "former": false,
         "notes": []
@@ -26648,13 +26648,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Longarms",
         "sub": "Longarm Hybrids",
         "former": false,
         "notes": []
@@ -26880,7 +26880,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -27202,13 +27202,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Longarms",
         "sub": "Longarm Hybrids",
         "former": false,
         "notes": []
@@ -27331,7 +27331,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -27871,13 +27871,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Longarms",
         "sub": "Longarm Hybrids",
         "former": false,
         "notes": []
@@ -28029,7 +28029,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -28147,7 +28147,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -28265,7 +28265,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -28383,7 +28383,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -28492,7 +28492,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -28615,13 +28615,13 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Gunmen, Pistol Users",
         "former": false,
         "notes": []
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Pistol Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -28682,7 +28682,7 @@
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -29026,7 +29026,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       },
@@ -29680,13 +29680,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Merfolk",
+        "name": "Hybrids",
         "sub": "Merfolk Hybrids",
         "former": false,
         "notes": []
@@ -29811,13 +29811,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Merfolk",
+        "name": "Hybrids",
         "sub": "Merfolk Hybrids",
         "former": false,
         "notes": []
@@ -29923,7 +29923,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -30023,7 +30023,7 @@
       {
         "name": "Houko Kuwashima",
         "sub": "Episode 856 – 863",
-        "former": false,
+        "former": true,
         "notes": []
       }
     ],
@@ -30284,13 +30284,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Longlegs",
+        "name": "Hybrids",
         "sub": "Longleg Hybrids",
         "former": false,
         "notes": []
@@ -30750,7 +30750,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -31905,13 +31905,13 @@
     "transgender": false,
     "races": [
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
       },
       {
-        "name": "Merfolk",
+        "name": "Hybrids",
         "sub": "Merfolk Hybrids",
         "former": false,
         "notes": []
@@ -34123,7 +34123,7 @@
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -36202,7 +36202,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
@@ -38814,7 +38814,7 @@
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -39601,7 +39601,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
@@ -40696,13 +40696,13 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Explosive Users",
         "former": false,
         "notes": []
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Explosive Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -42631,13 +42631,13 @@
       {
         "name": "Daisuke Gōri",
         "sub": "Episode 71-270",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
         "name": "Takahiro Fujiwara",
         "sub": "Episode 1109-1112",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -43769,7 +43769,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -44469,7 +44469,7 @@
       {
         "name": "Kōzō Shioya",
         "sub": "751-1105",
-        "former": false,
+        "former": true,
         "notes": []
       }
     ],
@@ -45546,7 +45546,7 @@
       {
         "name": "Norio Imamura",
         "sub": "Episodes 438-460",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -49037,8 +49037,20 @@
         "notes": []
       },
       {
+        "name": "Fighters Who Use Technology",
+        "sub": "Laser Weapon Users",
+        "former": false,
+        "notes": []
+      },
+      {
         "name": "Fighters Who Use Weapons",
         "sub": "Blade Users, Swordsmen",
+        "former": false,
+        "notes": []
+      },
+      {
+        "name": "Fighters Who Use Weapons",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
@@ -49051,18 +49063,6 @@
       {
         "name": "Fighters Who Use Weapons",
         "sub": "Flamethrower Users",
-        "former": false,
-        "notes": []
-      },
-      {
-        "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
-        "former": false,
-        "notes": []
-      },
-      {
-        "name": "Fighters Who Use Weapons",
-        "sub": "Laser Weapon Users",
         "former": false,
         "notes": []
       }
@@ -49090,7 +49090,7 @@
       {
         "name": "Kazuki Yao",
         "sub": "2005 - 2024",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -50248,7 +50248,7 @@
         "notes": []
       },
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -53442,7 +53442,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       },
@@ -56403,13 +56403,13 @@
       {
         "name": "Chikao Ohtsuka",
         "sub": "Episode 1 - 590",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
         "name": "Masane Tsukayama",
         "sub": "Episode 849 - 1048",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -61175,7 +61175,7 @@
       {
         "name": "Rokurō Naya",
         "sub": "Episode 418 - 1154",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -66450,7 +66450,7 @@
       {
         "name": "Kōji Ochiai  Atsuki Tani",
         "sub": "Episodes 187-189, Episode of Skypiea",
-        "former": false,
+        "former": true,
         "notes": []
       }
     ],
@@ -72456,7 +72456,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -74154,7 +74154,7 @@
       {
         "name": "Reiko Kiuchi",
         "sub": "Episode 392 - 736",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -74879,7 +74879,7 @@
       {
         "name": "Daisuke Gōri",
         "sub": "Episode 430 - 432",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -82138,7 +82138,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -90223,7 +90223,7 @@
       {
         "name": "Taiki Matsuno",
         "sub": "Episodes 151 - 1115",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -90480,7 +90480,7 @@
         "notes": []
       },
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -103272,7 +103272,7 @@
       {
         "name": "Hidekatsu Shibata",
         "sub": "Episode 52 – 1120",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -105487,7 +105487,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       },
@@ -106692,7 +106692,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -108717,7 +108717,7 @@
       {
         "name": "Wakana Yamazaki",
         "sub": "Episode 70 – 78",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -110084,7 +110084,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -110509,7 +110509,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
@@ -111176,7 +111176,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
@@ -111677,7 +111677,7 @@
       {
         "name": "Yuko Kobayashi",
         "sub": "Episode 299 – 319",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -115375,13 +115375,13 @@
       },
       {
         "name": "Animals",
-        "sub": "Wano Country Animals",
+        "sub": "Talking Animals",
         "former": false,
         "notes": []
       },
       {
-        "name": "Anthropomorphic Characters",
-        "sub": "Talking Animals",
+        "name": "Animals",
+        "sub": "Wano Country Animals",
         "former": false,
         "notes": []
       }
@@ -117528,7 +117528,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       },
@@ -129218,6 +129218,12 @@
         "notes": []
       },
       {
+        "name": "Fighters Who Use Technology",
+        "sub": "Laser Weapon Users",
+        "former": false,
+        "notes": []
+      },
+      {
         "name": "Fighters Who Use Weapons",
         "sub": "Blade Users, Swordsmen",
         "former": false,
@@ -129232,12 +129238,6 @@
       {
         "name": "Fighters Who Use Weapons",
         "sub": "Gunmen, Gatling Gun Users",
-        "former": false,
-        "notes": []
-      },
-      {
-        "name": "Fighters Who Use Weapons",
-        "sub": "Laser Weapon Users",
         "former": false,
         "notes": []
       }
@@ -129733,7 +129733,7 @@
     "transgender": null,
     "races": [
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -132851,7 +132851,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       },
@@ -137044,7 +137044,7 @@
         "notes": []
       },
       {
-        "name": "Humans",
+        "name": "Hybrids",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -137232,8 +137232,8 @@
     ],
     "fighting_styles": [
       {
-        "name": "Fighters Who Use Technology",
-        "sub": "Cyborgs, Pacifista",
+        "name": "Fighters Who Use Weapons",
+        "sub": "Laser Weapon Users, Pacifista",
         "former": false,
         "notes": []
       },
@@ -137308,7 +137308,7 @@
         "notes": []
       },
       {
-        "name": "Humans",
+        "name": "Hybrids",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -139469,7 +139469,7 @@
         "notes": []
       },
       {
-        "name": "Hybrids",
+        "name": "Humans",
         "sub": "Human Hybrids",
         "former": false,
         "notes": []
@@ -147445,7 +147445,7 @@
         "notes": []
       },
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -147669,7 +147669,7 @@
       {
         "name": "Ginzō Matsuo",
         "sub": "Episode 48 - 79",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -155890,7 +155890,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       }
@@ -157070,7 +157070,7 @@
       {
         "name": "Kazue Ikura",
         "sub": "Episode 254 – 264, Movie 7",
-        "former": false,
+        "former": true,
         "notes": []
       }
     ],
@@ -158259,7 +158259,7 @@
       {
         "name": "Taiki Matsuno",
         "sub": "Episode 629 - 726",
-        "former": false,
+        "former": true,
         "notes": []
       }
     ],
@@ -159115,7 +159115,7 @@
       {
         "name": "Minori Matsushima",
         "sub": "Episode 459 - 770",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -166028,7 +166028,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -169503,6 +169503,12 @@
     "haki": null,
     "fighting_styles": [
       {
+        "name": "Fighters Who Use Technology",
+        "sub": "Laser Weapon Users",
+        "former": false,
+        "notes": []
+      },
+      {
         "name": "Fighters Who Use Weapons",
         "sub": "Gunmen, Bazooka Users",
         "former": false,
@@ -169511,12 +169517,6 @@
       {
         "name": "Fighters Who Use Weapons",
         "sub": "Gunmen, Pistol Users",
-        "former": false,
-        "notes": []
-      },
-      {
-        "name": "Fighters Who Use Weapons",
-        "sub": "Laser Weapon Users",
         "former": false,
         "notes": []
       }
@@ -170589,7 +170589,7 @@
       {
         "name": "Rin Mizuhara",
         "sub": "eps 103-104",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -171119,7 +171119,7 @@
       {
         "name": "Kōji Yada",
         "sub": "Episode 20-324",
-        "former": false,
+        "former": true,
         "notes": []
       },
       {
@@ -173545,7 +173545,7 @@
     "transgender": null,
     "races": [
       {
-        "name": "Characters Created by Science",
+        "name": "Characters Created by Devil Fruits",
         "sub": "Inanimate Zoan Users",
         "former": false,
         "notes": []
@@ -183861,7 +183861,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       }
@@ -187236,7 +187236,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       }
@@ -187627,7 +187627,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -190169,7 +190169,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -206924,7 +206924,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -219342,7 +219342,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       },
@@ -226400,7 +226400,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -229513,7 +229513,7 @@
     "transgender": false,
     "races": [
       {
-        "name": "Anthropomorphic Characters",
+        "name": "Animals",
         "sub": "Talking Animals",
         "former": false,
         "notes": []
@@ -229638,7 +229638,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -229920,7 +229920,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
@@ -232276,7 +232276,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -234274,7 +234274,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Blade Users, Scythe Users",
+        "sub": "Polearm Wielders, Scythe Users",
         "former": false,
         "notes": []
       }
@@ -240032,7 +240032,7 @@
     "fighting_styles": [
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       }
@@ -241492,7 +241492,7 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Bazooka Users",
+        "sub": "Explosive Users, Bazooka Users",
         "former": false,
         "notes": []
       },
@@ -251806,13 +251806,13 @@
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gatling Gun Users",
+        "sub": "Explosive Users, Gun Barrel Users",
         "former": false,
         "notes": []
       },
       {
         "name": "Fighters Who Use Weapons",
-        "sub": "Gunmen, Gun Barrel Users",
+        "sub": "Gunmen, Gatling Gun Users",
         "former": false,
         "notes": []
       },

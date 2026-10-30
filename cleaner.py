@@ -803,6 +803,11 @@ def clean_cast_field(character, field, page_members, all_names):
             entry["sub"] = ", ".join(other_parts) or None
             kept.append(entry)
 
+    # A closed time span like '2005 - 2024' means the role has ended
+    for entry in kept:
+        if entry["sub"] and re.search(r"\d+\s*[-–]\s*\d+", entry["sub"]):
+            entry["former"] = True
+
     character[field] = kept or None
 
 
