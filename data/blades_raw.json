@@ -1,0 +1,649 @@
+[
+  {
+    "name": "Yoru",
+    "grade": "Supreme Grade",
+    "owners": [
+      {
+        "text": "Dracule Mihawk",
+        "href": "/wiki/Dracule_Mihawk",
+        "page": "Dracule_Mihawk"
+      }
+    ]
+  },
+  {
+    "name": "Shodai Kitetsu",
+    "grade": "Supreme Grade",
+    "owners": [
+      {
+        "text": "Ethanbaron V. Nusjuro",
+        "href": "/wiki/Ethanbaron_V._Nusjuro",
+        "page": "Ethanbaron_V._Nusjuro"
+      }
+    ]
+  },
+  {
+    "name": "Murakumogiri",
+    "grade": "Supreme Grade",
+    "owners": [
+      {
+        "text": "Edward Newgate",
+        "href": "/wiki/Edward_Newgate",
+        "page": "Edward_Newgate"
+      },
+      {
+        "text": "None",
+        "href": null,
+        "page": null
+      }
+    ]
+  },
+  {
+    "name": "Ace",
+    "grade": "Supreme Grade",
+    "owners": [
+      {
+        "text": "Gol D. Roger (former)",
+        "href": "/wiki/Gol_D._Roger",
+        "page": "Gol_D._Roger"
+      }
+    ]
+  },
+  {
+    "name": "Yakuza Kasen",
+    "grade": "Supreme Grade",
+    "owners": [
+      {
+        "text": "Issho",
+        "href": "/wiki/Issho",
+        "page": "Issho"
+      }
+    ]
+  },
+  {
+    "name": "Wado Ichimonji",
+    "grade": "Great Grade",
+    "owners": [
+      {
+        "text": "Shimotsuki Koushirou",
+        "href": "/wiki/Shimotsuki_Koushirou",
+        "page": "Shimotsuki_Koushirou"
+      },
+      {
+        "text": "Shimotsuki Kuina",
+        "href": "/wiki/Shimotsuki_Kuina",
+        "page": "Shimotsuki_Kuina"
+      },
+      {
+        "text": "Roronoa Zoro",
+        "href": "/wiki/Roronoa_Zoro",
+        "page": "Roronoa_Zoro"
+      }
+    ]
+  },
+  {
+    "name": "Nidai Kitetsu",
+    "grade": "Great Grade",
+    "owners": [
+      {
+        "text": "Kouzuki Sukiyaki",
+        "href": "/wiki/Kouzuki_Sukiyaki",
+        "page": "Kouzuki_Sukiyaki"
+      }
+    ]
+  },
+  {
+    "name": "Shusui",
+    "grade": "Great Grade",
+    "owners": [
+      {
+        "text": "Shimotsuki Ryuma",
+        "href": "/wiki/Shimotsuki_Ryuma",
+        "page": "Shimotsuki_Ryuma"
+      },
+      {
+        "text": "Zombie Ryuma",
+        "href": "/wiki/Ryuma_(Zombie)",
+        "page": "Ryuma_(Zombie)"
+      },
+      {
+        "text": "Roronoa Zoro",
+        "href": "/wiki/Roronoa_Zoro",
+        "page": "Roronoa_Zoro"
+      },
+      {
+        "text": "Wano Country",
+        "href": "/wiki/Wano_Country",
+        "page": "Wano_Country"
+      }
+    ]
+  },
+  {
+    "name": "Enma",
+    "grade": "Great Grade",
+    "owners": [
+      {
+        "text": "Kouzuki Oden",
+        "href": "/wiki/Kouzuki_Oden",
+        "page": "Kouzuki_Oden"
+      },
+      {
+        "text": "Kouzuki Hiyori",
+        "href": "/wiki/Kouzuki_Hiyori",
+        "page": "Kouzuki_Hiyori"
+      },
+      {
+        "text": "Roronoa Zoro",
+        "href": "/wiki/Roronoa_Zoro",
+        "page": "Roronoa_Zoro"
+      }
+    ]
+  },
+  {
+    "name": "Ame no Habakiri",
+    "grade": "Great Grade",
+    "owners": [
+      {
+        "text": "Kouzuki Oden",
+        "href": "/wiki/Kouzuki_Oden",
+        "page": "Kouzuki_Oden"
+      },
+      {
+        "text": "Kouzuki Momonosuke",
+        "href": "/wiki/Kouzuki_Momonosuke",
+        "page": "Kouzuki_Momonosuke"
+      }
+    ]
+  },
+  {
+    "name": "Yubashiri",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Ipponmatsu",
+        "href": "/wiki/Ipponmatsu",
+        "page": "Ipponmatsu"
+      },
+      {
+        "text": "Roronoa Zoro",
+        "href": "/wiki/Roronoa_Zoro",
+        "page": "Roronoa_Zoro"
+      },
+      {
+        "text": "Destroyed",
+        "href": null,
+        "page": null
+      }
+    ]
+  },
+  {
+    "name": "Kashu",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Mr. 11",
+        "href": "/wiki/Mr._11",
+        "page": "Mr._11"
+      },
+      {
+        "text": "Tashigi",
+        "href": "/wiki/Tashigi",
+        "page": "Tashigi"
+      }
+    ]
+  },
+  {
+    "name": "Yamaoroshi",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Billy",
+        "href": "/wiki/Billy_(Pirate)",
+        "page": "Billy_(Pirate)"
+      },
+      {
+        "text": "Tashigi",
+        "href": "/wiki/Tashigi",
+        "page": "Tashigi"
+      }
+    ]
+  },
+  {
+    "name": "Oto and Kogarashi",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Shiki",
+        "href": "/wiki/Shiki",
+        "page": "Shiki"
+      }
+    ]
+  },
+  {
+    "name": "Kosho (Non-Canon) ≠",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Trafalgar D. Water Law",
+        "href": "/wiki/Trafalgar_D._Water_Law",
+        "page": "Trafalgar_D._Water_Law"
+      },
+      {
+        "text": "Destroyed",
+        "href": null,
+        "page": null
+      }
+    ]
+  },
+  {
+    "name": "Zangetsumaru (Non-Canon) ≠",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Unknown",
+        "href": null,
+        "page": null
+      }
+    ]
+  },
+  {
+    "name": "Kyokuen (Non-Canon) ≠",
+    "grade": "Skillful Grade",
+    "owners": [
+      {
+        "text": "Welbems Island arms shop",
+        "href": "/wiki/Welbems_Island",
+        "page": "Welbems_Island"
+      }
+    ]
+  },
+  {
+    "name": "Shigure",
+    "grade": "Grade",
+    "owners": [
+      {
+        "text": "Tashigi",
+        "href": "/wiki/Tashigi",
+        "page": "Tashigi"
+      }
+    ]
+  },
+  {
+    "name": "Sandai Kitetsu",
+    "grade": "Grade",
+    "owners": [
+      {
+        "text": "Ipponmatsu",
+        "href": "/wiki/Ipponmatsu",
+        "page": "Ipponmatsu"
+      },
+      {
+        "text": "Roronoa Zoro",
+        "href": "/wiki/Roronoa_Zoro",
+        "page": "Roronoa_Zoro"
+      }
+    ]
+  },
+  {
+    "name": "Gryphon",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Shanks",
+        "href": "/wiki/Shanks",
+        "page": "Shanks"
+      }
+    ]
+  },
+  {
+    "name": "Cat Claws",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Kuro",
+        "href": "/wiki/Kuro",
+        "page": "Kuro"
+      }
+    ]
+  },
+  {
+    "name": "Nakiri Swords",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Yosaku and Johnny",
+        "href": "/wiki/Yosaku",
+        "page": "Yosaku"
+      }
+    ]
+  },
+  {
+    "name": "Daisenso",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Krieg",
+        "href": "/wiki/Krieg",
+        "page": "Krieg"
+      }
+    ]
+  },
+  {
+    "name": "Kiribachi",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Arlong",
+        "href": "/wiki/Arlong",
+        "page": "Arlong"
+      }
+    ]
+  },
+  {
+    "name": "Terry Sword",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Dorry",
+        "href": "/wiki/Dorry",
+        "page": "Dorry"
+      }
+    ]
+  },
+  {
+    "name": "Bruiser Axe",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Brogy",
+        "href": "/wiki/Brogy",
+        "page": "Brogy"
+      }
+    ]
+  },
+  {
+    "name": "Nonosama Bo",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Enel",
+        "href": "/wiki/Enel",
+        "page": "Enel"
+      }
+    ]
+  },
+  {
+    "name": "Bamboo",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "T Bone",
+        "href": "/wiki/T_Bone",
+        "page": "T_Bone"
+      }
+    ]
+  },
+  {
+    "name": "Funkfreed",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Spandam",
+        "href": "/wiki/Spandam",
+        "page": "Spandam"
+      }
+    ]
+  },
+  {
+    "name": "Punishers",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Killer",
+        "href": "/wiki/Killer",
+        "page": "Killer"
+      }
+    ]
+  },
+  {
+    "name": "Warabide Sword",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Basil Hawkins",
+        "href": "/wiki/Basil_Hawkins",
+        "page": "Basil_Hawkins"
+      }
+    ]
+  },
+  {
+    "name": "Kessui",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Hannyabal",
+        "href": "/wiki/Hannyabal",
+        "page": "Hannyabal"
+      }
+    ]
+  },
+  {
+    "name": "Raiu",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Shiryu",
+        "href": "/wiki/Shiryu",
+        "page": "Shiryu"
+      }
+    ]
+  },
+  {
+    "name": "Franken",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Franky",
+        "href": "/wiki/Franky",
+        "page": "Franky"
+      }
+    ]
+  },
+  {
+    "name": "Soul Solid",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Brook",
+        "href": "/wiki/Brook",
+        "page": "Brook"
+      }
+    ]
+  },
+  {
+    "name": "Kirisame",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Hody Jones",
+        "href": "/wiki/Hody_Jones",
+        "page": "Hody_Jones"
+      }
+    ]
+  },
+  {
+    "name": "Durandal",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Cavendish",
+        "href": "/wiki/Cavendish",
+        "page": "Cavendish"
+      }
+    ]
+  },
+  {
+    "name": "Same-kiri Bocho",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Bastille",
+        "href": "/wiki/Bastille",
+        "page": "Bastille"
+      }
+    ]
+  },
+  {
+    "name": "Shirauo",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Charlotte Amande",
+        "href": "/wiki/Charlotte_Amande",
+        "page": "Charlotte_Amande"
+      }
+    ]
+  },
+  {
+    "name": "Pretzel",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Charlotte Cracker",
+        "href": "/wiki/Charlotte_Cracker",
+        "page": "Charlotte_Cracker"
+      }
+    ]
+  },
+  {
+    "name": "Napoleon",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Charlotte Linlin",
+        "href": "/wiki/Charlotte_Linlin",
+        "page": "Charlotte_Linlin"
+      }
+    ]
+  },
+  {
+    "name": "Mogura",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Charlotte Katakuri",
+        "href": "/wiki/Charlotte_Katakuri",
+        "page": "Charlotte_Katakuri"
+      }
+    ]
+  },
+  {
+    "name": "Soto Muso",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Kawamatsu",
+        "href": "/wiki/Kawamatsu",
+        "page": "Kawamatsu"
+      }
+    ]
+  },
+  {
+    "name": "Konpira",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Gion",
+        "href": "/wiki/Gion",
+        "page": "Gion"
+      }
+    ]
+  },
+  {
+    "name": "Takeru",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Yamato",
+        "href": "/wiki/Yamato",
+        "page": "Yamato"
+      }
+    ]
+  },
+  {
+    "name": "Unknown",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Silvers Rayleigh",
+        "href": "/wiki/Silvers_Rayleigh",
+        "page": "Silvers_Rayleigh"
+      }
+    ]
+  },
+  {
+    "name": "Unknown",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Vista",
+        "href": "/wiki/Vista",
+        "page": "Vista"
+      }
+    ]
+  },
+  {
+    "name": "Unknown",
+    "grade": "Unknown Grade",
+    "owners": [
+      {
+        "text": "Kouzuki Sukiyaki",
+        "href": "/wiki/Kouzuki_Sukiyaki",
+        "page": "Kouzuki_Sukiyaki"
+      }
+    ]
+  },
+  {
+    "name": "Kikoku",
+    "grade": "No Grade",
+    "owners": [
+      {
+        "text": "Trafalgar Law",
+        "href": "/wiki/Trafalgar_D._Water_Law",
+        "page": "Trafalgar_D._Water_Law"
+      }
+    ]
+  },
+  {
+    "name": "Sukesan and Kakusan",
+    "grade": "No Grade",
+    "owners": [
+      {
+        "text": "Kin'emon",
+        "href": "/wiki/Kin%27emon",
+        "page": "Kin'emon"
+      }
+    ]
+  },
+  {
+    "name": "Hassaikai",
+    "grade": "No Grade",
+    "owners": [
+      {
+        "text": "Kaidou",
+        "href": "/wiki/Kaidou",
+        "page": "Kaidou"
+      }
+    ]
+  },
+  {
+    "name": "Tsuji Shibai",
+    "grade": "No Grade",
+    "owners": [
+      {
+        "text": "Kurozumi Kanjuro",
+        "href": "/wiki/Kurozumi_Kanjuro",
+        "page": "Kurozumi_Kanjuro"
+      }
+    ]
+  }
+]

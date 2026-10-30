@@ -1,7 +1,13 @@
 import re
+from collections import Counter
 
+from arcs import ARCS, SAGA_PARTS, find_arc
 from scraper import (
+    BLADES_FILE,
+    CATEGORIES_FILE,
+    CATEGORY_TREES_FILE,
     CHARACTERS_FILE,
+    COVER_STORIES_FILE,
     INFOBOXES_FILE,
     load_json,
     page_name_from_url,
@@ -18,6 +24,7 @@ LIST_FIELD_RENAMES = {
 
 # Wiki infobox field -> our field name. Fields not listed here are dropped.
 FIELD_MAP = {
+    "first": "debut",
     "status": "status",
     "jname": "japanese_name",
     "birthname": "birth_name",
@@ -162,10 +169,42 @@ MONTHS = [
     "July", "August", "September", "October", "November", "December",
 ]
 
+# Category prefixes that only mark the medium, cut off before looking a category up
+CATEGORY_PREFIXES = ("Non-Canon ", "One-Shot ")
+
+# Categories the wiki does not file under our topic trees, added by hand
+EXTRA_CATEGORY_PATHS = {
+    "fighting_styles": {
+        "Snipers": [["Fighters Who Use Weapons", "Snipers"]],
+        "Archers": [["Fighters Who Use Weapons", "Archers"]],
+        "Water Gun Users": [["Fighters Who Use Weapons", "Gunmen", "Water Gun Users"]],
+    },
+}
+
+# Categories that are wrong or misleading for a page, ignored by hand
+IGNORED_CATEGORIES = {
+    "Franky": {"Toys"},  # only mistaken for a toy in Dressrosa
+}
+
+# Haki categories -> short names
+HAKI_NAMES = {
+    "Armament Haki Users": "Armament",
+    "Observation Haki Users": "Observation",
+    "Supreme King Haki Users": "Supreme King",
+    "Voice of All Things Hearers": "Voice of All Things",
+}
+
+# All vice admirals use these, as the wiki states
+VICE_ADMIRAL_HAKI = {"Armament", "Observation"}
+
+# Blade names that do not name a specific blade
+IGNORED_BLADE_NAMES = {"Unknown"}
+
 # Order of the fields in the clean file, grouped by topic
 FIELD_ORDER = [
     # Identity
     "name",
+    "display_name",
     "page",
     "url",
     "canon",
@@ -173,15 +212,25 @@ FIELD_ORDER = [
     "birth_name",
     "aliases",
     "epithets",
-    # Debut
+    # Debut and story
     "year",
     "chapter",
     "episode",
+    "debut_arc",
+    "debut_arc_type",
+    "debut_saga",
+    "debut_part",
+    "debut_on_cover",
+    "cover_stories",
+    "antagonist_sagas",
     "non_canon_type",
     "non_canon_number",
     "non_canon_source",
     # Person
     "status",
+    "gender",
+    "transgender",
+    "races",
     "age",
     "age_qualifier",
     "height",
@@ -202,12 +251,16 @@ FIELD_ORDER = [
     "bounty_qualifier",
     "bounty_is_equivalent",
     "doriki",
+    "haki",
+    "fighting_styles",
+    "named_blades",
     # Devil fruits
     "devil_fruit_name",
     "devil_fruit_english_name",
     "devil_fruit_class",
     "devil_fruit_subtype",
     "devil_fruit_artificial",
+    "devil_fruit_awakened",
     "devil_fruit_name_2",
     "devil_fruit_english_name_2",
     "devil_fruit_class_2",
@@ -376,6 +429,32 @@ def parse_number(text):
     return tidy_number(values[0]), qualifier
 
 
+def drop_parent_paths(paths):
+    """Keep only the longest paths: drop ['A', 'B'] if ['A', 'B', 'C'] is also there."""
+    unique = {tuple(path) for path in paths}
+    return [
+        list(path) for path in unique
+        if not any(len(other) > len(path) and other[:len(path)] == path for other in unique)
+    ]
+
+
+def entries_from_paths(paths, start):
+    """Turn category paths into list entries: first level as name, the rest as sub.
+
+    A category filed in several branches (like 'Laser Weapon Users') is kept only once.
+    """
+    entries = {}
+    seen_leaves = set()
+    for path in sorted(drop_parent_paths(paths), key=len):
+        rest = path[start:]
+        if not rest or path[-1] in seen_leaves:
+            continue
+        seen_leaves.add(path[-1])
+        sub = ", ".join(rest[1:]) or None
+        entries[(rest[0], sub)] = {"name": rest[0], "sub": sub, "former": False, "notes": []}
+    return sorted(entries.values(), key=lambda e: (e["name"], e["sub"] or "")) or None
+
+
 # --- Stage 2: clean individual fields ---
 
 
@@ -393,6 +472,42 @@ def clean_numbers(character):
     """Convert all plain number fields of a character."""
     for field in NUMBER_FIELDS:
         character[field] = to_int(character[field], field, character["name"])
+
+
+def fill_filler_episode(character):
+    """For filler characters the debut episode is stored as non_canon_number."""
+    if character["episode"] is None and character["non_canon_type"] == "Filler":
+        character["episode"] = character["non_canon_number"]
+
+
+def clean_debut_arc(character):
+    """Find arc, saga and part of the debut from chapter or episode."""
+    debut = character.pop("debut") or ""
+    on_cover = re.search(r"\(\s*cover", debut, re.IGNORECASE) is not None
+    character["debut_on_cover"] = on_cover
+
+    entry = None
+    if character["chapter"] is not None:
+        # A cover page debut belongs to the cover story, if there is one
+        if on_cover:
+            entry = find_arc(character["chapter"], "chapters", ["cover"])
+        if entry is None:
+            entry = find_arc(character["chapter"], "chapters", ["main"])
+
+    # No arc by chapter (anime only, or chapter 0): try the episode
+    if entry is None:
+        episode = character["episode"]
+        if episode is None and character["non_canon_type"] == "Filler":
+            episode = character["non_canon_number"]
+        if episode is not None:
+            entry = find_arc(episode, "episodes", ["main", "filler", "special"])
+            if entry is None:
+                entry = find_arc(episode, "episodes", ["cover"])
+
+    character["debut_arc"] = entry["name"] if entry else None
+    character["debut_arc_type"] = entry["type"] if entry else None
+    character["debut_saga"] = entry["saga"] if entry else None
+    character["debut_part"] = SAGA_PARTS[entry["saga"]] if entry else None
 
 
 def clean_status(character):
@@ -837,7 +952,119 @@ def clean_doriki(character):
         character["doriki"], _ = parse_number(value)
 
 
+def add_category_fields(character, categories, trees):
+    """Gender, races, haki, fighting styles, antagonist sagas and awakening from categories."""
+    page = character["page"]
+    names = categories.get(page, []) if page and "#" not in page else []
+
+    keys = set()
+    for name in names:
+        for prefix in CATEGORY_PREFIXES:
+            name = name.removeprefix(prefix)
+        keys.add(name)
+
+    keys -= IGNORED_CATEGORIES.get(page, set())
+
+    def paths(theme):
+        found = []
+        for key in keys:
+            found.extend(trees.get(theme, {}).get(key, []))
+            found.extend(EXTRA_CATEGORY_PATHS.get(theme, {}).get(key, []))
+        return found
+
+    # Gender: the wiki files Okama under transgender characters
+    gender = None
+    if keys & {"Okama", "Newkama"}:
+        gender = "Okama"
+    elif "Female Characters" in keys and "Male Characters" in keys:
+        print(f"Both genders for {character['name']}")
+    elif "Female Characters" in keys:
+        gender = "Female"
+    elif "Male Characters" in keys:
+        gender = "Male"
+    transgender = gender == "Okama" or "Transgender Characters" in keys
+    character["gender"] = gender
+    character["transgender"] = transgender if gender or transgender else None
+
+    # Races: the first level below 'Characters by Type' is the race
+    character["races"] = entries_from_paths(paths("races"), start=1)
+
+    # Fighting styles: the top category itself is the first level
+    character["fighting_styles"] = entries_from_paths(paths("fighting_styles"), start=0)
+
+    # Haki
+    haki = set()
+    for path in paths("haki"):
+        last = path[-1]
+        if last in HAKI_NAMES:
+            haki.add(HAKI_NAMES[last])
+        if last == "Marine Vice Admirals":
+            haki |= VICE_ADMIRAL_HAKI
+    character["haki"] = sorted(haki) or None
+
+    # Antagonist sagas: 'Wano Country Saga Antagonists' -> 'Wano Country'
+    sagas = {
+        path[1].removesuffix(" Saga Antagonists")
+        for path in paths("antagonist_sagas")
+        if len(path) >= 2
+    }
+    character["antagonist_sagas"] = sorted(sagas) or None
+
+    # Awakening of the devil fruit
+    if character["devil_fruit_class"] is None:
+        character["devil_fruit_awakened"] = None
+    else:
+        character["devil_fruit_awakened"] = any(
+            key.startswith("Awakened") and key.endswith("Devil Fruit Users") for key in keys
+        )
+
+
 # --- Stage 3: steps that need all characters at once ---
+
+
+def add_cover_stories(characters, cover_stories):
+    """List for every character the cover stories they are linked in directly."""
+    known = {entry["name"] for entry in ARCS if entry["type"] == "cover"}
+
+    page_stories = {}
+    for story, links in cover_stories.items():
+        if story not in known:
+            print(f"Cover story missing in arcs.py: {story!r}")
+        for link in links:
+            stories = page_stories.setdefault(link["page"], [])
+            if story not in stories:
+                stories.append(story)
+
+    for character in characters:
+        stories = page_stories.get(character["page"])
+        character["cover_stories"] = list(stories) if stories else None
+
+
+def add_named_blades(characters, blades):
+    """List for every character the famous blades they own or owned."""
+    page_blades = {}
+    for blade in blades:
+        non_canon = "(Non-Canon)" in blade["name"]
+        name = re.sub(r"\(Non-Canon\)|≠", "", blade["name"]).strip()
+        if name in IGNORED_BLADE_NAMES:
+            continue
+
+        owners = blade["owners"]
+        for index, owner in enumerate(owners):
+            if not owner["page"]:
+                continue
+            # Everyone but the last listed owner had the blade before
+            former = index < len(owners) - 1 or "(former)" in owner["text"].lower()
+            page_blades.setdefault(owner["page"], []).append({
+                "name": name,
+                "grade": blade["grade"],
+                "former": former,
+                "non_canon": non_canon,
+            })
+
+    for character in characters:
+        found = page_blades.get(character["page"])
+        character["named_blades"] = list(found) if found else None
 
 
 def singularize_occupations(characters):
@@ -858,6 +1085,30 @@ def singularize_occupations(characters):
                     break
 
 
+def add_display_names(characters):
+    """A unique name for every character, using the wiki's own disambiguation."""
+    name_counts = Counter(c["name"] for c in characters)
+
+    for c in characters:
+        name = c["name"]
+        page = c["page"] or ""
+        page_title = page.split("#")[0].replace("_", " ")
+
+        if name_counts[name] == 1 or page_title == name:
+            c["display_name"] = name
+        elif page_title.startswith(name + " (") and page_title.endswith(")"):
+            # 'Billy (Pirate)': the wiki already adds a distinction
+            c["display_name"] = page_title
+        else:
+            # Shared pages like 'Medaka Mermaid Quintuplets'
+            c["display_name"] = f"{name} ({page_title})"
+
+    display_counts = Counter(c["display_name"] for c in characters)
+    for display_name, count in display_counts.items():
+        if count > 1:
+            print(f"Display name still not unique: {display_name!r}")
+
+
 def order_fields(character):
     """Return the character with its fields in FIELD_ORDER."""
     unexpected = set(character) - set(FIELD_ORDER)
@@ -873,6 +1124,10 @@ def clean():
     """Build the clean character file from the raw data."""
     characters = load_json(CHARACTERS_FILE, [])
     infoboxes = load_json(INFOBOXES_FILE, {})
+    cover_stories = load_json(COVER_STORIES_FILE, {})
+    categories = load_json(CATEGORIES_FILE, {})
+    trees = load_json(CATEGORY_TREES_FILE, {})
+    blades = load_json(BLADES_FILE, [])
 
     merged = [merge_character(c, infoboxes) for c in characters]
     merged = merge_duplicates(merged)
@@ -886,6 +1141,8 @@ def clean():
 
     for character in merged:
         clean_numbers(character)
+        fill_filler_episode(character)
+        clean_debut_arc(character)
         clean_status(character)
         clean_blood_type(character)
         clean_birthday(character, page_members)
@@ -906,8 +1163,12 @@ def clean():
         clean_height(character)
         clean_bounty(character)
         clean_doriki(character)
+        add_category_fields(character, categories, trees)
 
+    add_cover_stories(merged, cover_stories)
+    add_named_blades(merged, blades)
     singularize_occupations(merged)
+    add_display_names(merged)
     merged = [order_fields(c) for c in merged]
 
     save_json(CLEAN_FILE, merged)

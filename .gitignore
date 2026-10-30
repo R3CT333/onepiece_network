@@ -221,3 +221,6 @@ __marimo__/
 
 # Downloaded character images
 data/images/
+
+
+explore_*.py
