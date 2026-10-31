@@ -42,6 +42,8 @@ LEGEND_ROW = 18  # pixels per line
 LEGEND_SCROLL_STEP = 3  # lines per wheel step
 LEGEND_HEADER_ROWS = 2  # title line and filter line
 MAX_LEGEND_LABEL = 34  # characters: longer values are cut off
+LEGEND_INDENT = 12  # pixels per level in tree legends
+LEGEND_ARROW_WIDTH = 14  # clicks left of the name (on the +/-) open or close a level
 NO_DATA = "no data"
 
 HELP_LINES = [
@@ -347,6 +349,24 @@ LEGEND_LABELS = {
 }
 
 
+def entry_path(entry):
+    """'Grand Line (Paradise, Water 7)' -> ('Grand Line', 'Paradise', 'Water 7')."""
+    return tuple([entry["name"]] + [part.strip() for part in (entry["sub"] or "").split(",") if part.strip()])
+
+
+# Modes whose values form a tree: mode -> function giving the paths of a character.
+# The legend shows them as levels to open and close; a level counts everyone below it.
+TREE_LEGENDS = {
+    "origin": lambda c: [entry_path(entry) for entry in c["origin"] or []],
+    "residences": lambda c: [entry_path(entry) for entry in c["residences"] or []],
+}
+
+
+def legend_label(key):
+    """The text of a legend entry: tree entries are paths, the last place is shown."""
+    return key[-1] if isinstance(key, tuple) else key
+
+
 def legend_order(mode, members):
     """Legend entries (label, count): numbers and months in natural order,
     everything else by frequency. 'no data' always comes last."""
@@ -401,8 +421,10 @@ class Renderer:
 
         self.show_legend = True
         self.legend_mode = None
-        self.legend_items = []  # (label, count) in display order
-        self.legend_members = {}  # label -> indices of the characters with that value
+        self.legend_items = []  # (key, count) in display order; a key is a label or a path
+        self.legend_members = {}  # key -> indices of the characters with that value
+        self.legend_children = {}  # tree legends: path -> paths one level below
+        self.legend_expanded = set()  # tree legends: open paths
         self.legend_scroll = 0
         self.legend_selected = None
         self.legend_search_active = False
@@ -443,6 +465,12 @@ class Renderer:
         self.legend_filter = ""
         self.legend_search_active = False
         self.legend_members = {}
+        self.legend_children = {}
+        self.legend_expanded = set()
+
+        if mode in TREE_LEGENDS:
+            self.build_tree_legend(TREE_LEGENDS[mode])
+            return
 
         function = LEGEND_LABELS.get(mode)
         if function is None:
@@ -455,12 +483,68 @@ class Renderer:
                 self.legend_members.setdefault(label, []).append(index)
         self.legend_items = legend_order(mode, self.legend_members)
 
+    def build_tree_legend(self, function):
+        """Every level of every path is an entry: a character in 'Grand Line > Paradise >
+        Water 7' counts for all three. Entries below a level are sorted by size."""
+        members = {}
+        for index, character in enumerate(self.characters):
+            nodes = set()
+            for path in function(character):
+                nodes.update(path[:depth] for depth in range(1, len(path) + 1))
+            for node in nodes or {NO_DATA}:
+                members.setdefault(node, []).append(index)
+        self.legend_members = members
+
+        children = {}
+        for node in members:
+            if isinstance(node, tuple) and len(node) > 1:
+                children.setdefault(node[:-1], []).append(node)
+        order = lambda node: (-len(members[node]), legend_label(node))
+        self.legend_children = {parent: sorted(kids, key=order) for parent, kids in children.items()}
+        roots = sorted((node for node in members if isinstance(node, tuple) and len(node) == 1), key=order)
+
+        # All entries in tree order: each level followed by everything below it
+        items = []
+
+        def add(node):
+            items.append((node, len(members[node])))
+            for child in self.legend_children.get(node, []):
+                add(child)
+
+        for root in roots:
+            add(root)
+        if NO_DATA in members:
+            items.append((NO_DATA, len(members[NO_DATA])))
+        self.legend_items = items
+
+    def is_tree_legend(self):
+        return self.legend_mode in TREE_LEGENDS
+
     def filtered_legend(self):
-        """The legend entries that contain the filter text."""
+        """The legend entries to show. Plain legends: those containing the filter text.
+        Tree legends: the open levels, or with a filter the matches and their parents."""
         text = self.legend_filter.lower().strip()
-        if not text:
-            return self.legend_items
-        return [item for item in self.legend_items if text in item[0].lower()]
+        if not self.is_tree_legend():
+            if not text:
+                return self.legend_items
+            return [item for item in self.legend_items if text in item[0].lower()]
+
+        if text:
+            shown = set()
+            for key, _ in self.legend_items:
+                if text in legend_label(key).lower():
+                    if isinstance(key, tuple):
+                        shown.update(key[:depth] for depth in range(1, len(key) + 1))
+                    else:
+                        shown.add(key)
+            return [item for item in self.legend_items if item[0] in shown]
+
+        # Without a filter: a level is shown if all levels above it are open
+        return [
+            (key, count) for key, count in self.legend_items
+            if not isinstance(key, tuple)
+            or all(key[:depth] in self.legend_expanded for depth in range(1, len(key)))
+        ]
 
     def legend_visible_rows(self):
         """How many legend values fit into the window."""
@@ -483,8 +567,17 @@ class Renderer:
         index = self.legend_scroll + row - LEGEND_HEADER_ROWS
         items = self.filtered_legend()
         if row >= LEGEND_HEADER_ROWS and index < len(items):
-            label = items[index][0]
-            self.legend_selected = None if label == self.legend_selected else label
+            key = items[index][0]
+            # In tree legends, a click on the +/- opens or closes the level
+            if key in self.legend_children:
+                arrow_end = 10 + (len(key) - 1) * LEGEND_INDENT + LEGEND_ARROW_WIDTH
+                if position[0] - rect.x < arrow_end:
+                    self.legend_expanded ^= {key}
+                    # Closing a level can leave the scroll position behind the end
+                    most = max(0, len(self.filtered_legend()) - self.legend_visible_rows())
+                    self.legend_scroll = min(self.legend_scroll, most)
+                    return
+            self.legend_selected = None if key == self.legend_selected else key
 
     def handle_legend_search_event(self, event):
         """Typing into the legend filter. Enter keeps the filter, Esc clears it."""
@@ -710,7 +803,10 @@ class Renderer:
         panel.fill(LEGEND_BACKGROUND)
         items = self.filtered_legend()
 
-        title = f"{len(items)} of {len(self.legend_items)} values (click to highlight)"
+        if self.is_tree_legend():
+            title = f"{len(self.legend_items)} places (+ opens, name highlights)"
+        else:
+            title = f"{len(items)} of {len(self.legend_items)} values (click to highlight)"
         panel.blit(self.small_font.render(title, True, DIM_TEXT_COLOR), (10, 5))
 
         # Filter line
@@ -725,13 +821,24 @@ class Renderer:
         panel.blit(self.small_font.render(text, True, color), (10, y))
 
         visible = items[self.legend_scroll:self.legend_scroll + self.legend_visible_rows()]
-        for row, (label, count) in enumerate(visible):
+        tree = self.is_tree_legend()
+        for row, (key, count) in enumerate(visible):
             y = 5 + (row + LEGEND_HEADER_ROWS) * LEGEND_ROW
-            if label == self.legend_selected:
+            if key == self.legend_selected:
                 pygame.draw.rect(panel, LEGEND_SELECTED_BACKGROUND, (0, y - 1, rect.width, LEGEND_ROW))
-            text = label if len(label) <= MAX_LEGEND_LABEL else label[:MAX_LEGEND_LABEL - 3] + "..."
-            color = DIM_TEXT_COLOR if label == NO_DATA else TEXT_COLOR
-            panel.blit(self.small_font.render(text, True, color), (10, y))
+            label = legend_label(key)
+            x = 10
+            if tree and isinstance(key, tuple):
+                x += (len(key) - 1) * LEGEND_INDENT
+                if key in self.legend_children:
+                    opened = key in self.legend_expanded or bool(self.legend_filter.strip())
+                    sign = self.small_font.render("-" if opened else "+", True, DIM_TEXT_COLOR)
+                    panel.blit(sign, (x, y))
+                x += LEGEND_ARROW_WIDTH
+            limit = MAX_LEGEND_LABEL - (x - 10) // 7  # deeper levels have less room
+            text = label if len(label) <= limit else label[:limit - 3] + "..."
+            color = DIM_TEXT_COLOR if key == NO_DATA else TEXT_COLOR
+            panel.blit(self.small_font.render(text, True, color), (x, y))
             number = self.small_font.render(str(count), True, DIM_TEXT_COLOR)
             panel.blit(number, (rect.width - number.get_width() - 10, y))
 

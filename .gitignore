@@ -226,3 +226,6 @@ explore_*.py
 
 # Precomputed similarity graph, can be rebuilt
 data/similarity_graph.npz
+
+data/places.txt
+data/values_*.txt

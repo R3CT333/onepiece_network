@@ -1,6 +1,9 @@
 import re
 from collections import Counter
 
+from places import (
+    IGNORED_PLACES, OTHER, PLACE_RENAMES, SPLIT_BY_CANON, TOP_LEVEL, is_known, path_to,
+)
 from arcs import ARCS, SAGA_PARTS, find_arc
 from scraper import (
     BLADES_FILE,
@@ -192,11 +195,8 @@ THEME_CATEGORY_REPLACEMENTS = {
     "races": {"Gorgon Sisters": "Kuja"},  # a title of the three Boa sisters, not a race
 }
 
-# Top level regions of the world: in places they come first, everything else lies inside
-REGIONS = {
-    "East Blue", "West Blue", "North Blue", "South Blue",
-    "Grand Line", "New World", "Paradise", "Red Line", "Calm Belt",
-}
+# Top level places of the world, see places.py
+REGIONS = set(TOP_LEVEL)
 
 # Haki categories -> short names
 HAKI_NAMES = {
@@ -213,6 +213,153 @@ VICE_ADMIRAL_HAKI = {"Armament", "Observation"}
 # 'Captain' as two entries (Bluejam). Split into the separate entries everywhere.
 OCCUPATION_SPLITS = {
     "Pirate Captain": ["Pirate", "Captain"],
+    "Pirate Captain / Admiral": ["Pirate", "Captain"],
+}
+
+# Affiliations the wiki writes in several ways: old name -> (new name, sub or None).
+# A sub of the old entry is kept behind the new sub.
+AFFILIATION_MERGES = {
+    # All Marine units are Marines, the unit becomes the sub
+    "Marine": ("Marines", None),
+    "Marine Headquarters": ("Marines", "Headquarters"),
+    "Marine 153rd Branch": ("Marines", "153rd Branch"),
+    "Marine 16th Branch": ("Marines", "16th Branch"),
+    "Marine 77th Branch": ("Marines", "77th Branch"),
+    "Marines G-1 Branch": ("Marines", "G-1"),
+    "8th Branch": ("Marines", "8th Branch"),
+    "Marine G-5": ("Marines", "G-5"),
+    "G-2": ("Marines", "G-2"),
+    "G-5": ("Marines", "G-5"),
+    "G-8": ("Marines", "G-8"),
+    "G-14": ("Marines", "G-14"),
+    "G-F Marine Base": ("Marines", "G-F"),
+    "Loguetown Marine Base": ("Marines", "Loguetown Branch"),
+    "Marines 18th Fleet Gallery": ("Marines", "18th Fleet Gallery"),
+    "Marines Photography Department": ("Marines", "Photography Department"),
+    "Black Cage Corps": ("Marines", "Black Cage Corps"),
+    # Small Cipher Pol units (CP0 and CP9 stay their own groups)
+    "CP5": ("Cipher Pol", "CP5"),
+    "CP6": ("Cipher Pol", "CP6"),
+    "CP7": ("Cipher Pol", "CP7"),
+    "CP8": ("Cipher Pol", "CP8"),
+    # Parts of a bigger group
+    "Whitebeard Pirates 2nd Division": ("Whitebeard Pirates", "2nd Division"),
+    "Arabasta": ("Arabasta Kingdom", None),
+    "Arabasta Kingdom Guard Squad": ("Arabasta Kingdom", "Guard Squad"),
+    "Tontatta Kingdom Scouting Unit": ("Tontatta Kingdom", "Scouting Unit"),
+    "Kouzuki Family Oniwabanshu": ("Kouzuki Family", "Oniwabanshu"),
+    "Mermaid Cafe Dancers": ("Mermaid Cafe", None),
+    "World Government Orphanage": ("World Government", "Orphanage"),
+    "Thriller Bark": ("Thriller Bark Pirates", None),
+    "Baratie Number Two": ("Baratie", None),
+    "Musketeers": ("Inuarashi Musketeer Squad", None),
+    "Davy Family": ("Clan of D.", "Davy Family"),
+    # Other spellings of the same group
+    "Drayke Pirates": ("Drake Pirates", None),
+    "Nox Expedition Party\\Pirates": ("Nox Pirates", None),
+    "The Deacon": ("Deacon", None),
+    "Subordinates of the Whitebeard Pirates": ("Subordinate of the Whitebeard Pirates", None),
+}
+
+# Sub-groups that are groups of their own: 'Marines (SWORD)' -> 'Marines' and 'SWORD'
+OWN_GROUP_SUBS = {"SWORD"}
+
+# 'Ally of the Whitebeard Pirates' -> 'Whitebeard Pirates' with a note, so it counts half
+AFFILIATION_NOTE_PATTERNS = [
+    (re.compile(r"^Ally of the (.+)$"), "ally"),
+    (re.compile(r"^Subordinate of the (.+)$"), "subordinate"),
+]
+
+# --- Occupations: 'King of Arabasta' -> 'King' and similar ---
+
+# 'X of Y' becomes X if X is one of these, or an occupation that also occurs on its own
+OCCUPATION_HEADS = {
+    "King", "Queen", "Prince", "Princess", "Captain", "Commander", "Supreme Commander",
+    "Base Commander", "Leader", "Chief", "Ruler", "Minister", "Mayor", "Daimyo", "Shogun",
+    "Warrior God", "Guardian", "President", "Vice President", "Chairman", "Boss",
+}
+
+# 'X of Y' that is a title of its own and stays as it is
+OCCUPATION_KEEP = {
+    "Chief of Staff", "Emperor of the Underworld", "Empress of the Underworld",
+    "Empress of Amazon Lily", "Admiral of Pirate Island", "King of the World", "God's Guard",
+}
+
+# Ranks that the wiki writes with and without 'Marine': 'Marine Commodore' -> 'Commodore'.
+# 'Marine Captain' stays, otherwise Marine captains would mix with all pirate captains.
+MARINE_RANKS = {
+    "Admiral", "Vice Admiral", "Rear Admiral", "Commodore", "Lieutenant Commander",
+    "Lieutenant", "Lieutenant Junior Grade", "Ensign", "Chief Petty Officer",
+    "Seaman Recruit", "Seaman First Class", "Commander", "Instructor",
+}
+
+# Single renames: other spellings, female forms and similar
+OCCUPATION_RENAMES = {
+    "Marine soldier": "Marine",
+    "Commissioned Marine Officer": "Marine Officer",
+    "High Ranking Marine": "Marine Officer",
+    "Actress": "Actor",
+    "Waitress": "Waiter",
+    "Priestess": "Priest",
+    "Songstress": "Singer",
+    "Saleswoman": "Salesman",
+    "Salesperson": "Salesman",
+    "Proprietess": "Proprietor",
+    "Arms Shop Proprietress": "Arms Shop Proprietor",
+    "Conwoman": "Con Artist",
+    "Conman": "Con Artist",
+    "Con artist": "Con Artist",
+    "Chore Girl": "Chore Boy",
+    "Housewife": "Homemaker",
+    "Housemother": "Housefather",
+    "Shoe shiner": "Shoeshiner",
+    "Dock 1 Foreman": "Dock One Foreman",
+    "Fireman": "Firefighter",
+    "Mercenaries": "Mercenary",
+    "Patissier": "Pastry Chef",
+    "Cafe Pâtissier": "Pastry Chef",
+    "Prisoner of the Great Prison": "Prisoner",
+    "Princesses of the Roshwan Kingdom": "Princess",
+    "Lieutenants of the Divine Soldiers": "Lieutenant",
+    "Elementary school students": "Student",
+}
+
+# Occupations that only repeat an affiliation: 'Member of the Super Spot-Billed Duck Troops'
+IGNORED_OCCUPATION_PATTERN = re.compile(r"^Member of ", re.IGNORECASE)
+
+# Roles of someone: "Iceburg's pet" -> 'Pet', but "Heaven's Gate Inspector" stays
+POSSESSIVE_ROLES = {
+    "pet", "steed", "horse", "sword", "shield", "spy", "servant", "secretary",
+    "assistant", "bodyguard", "subordinate", "henchman", "maid", "doctor",
+}
+
+ORDINAL_PATTERN = re.compile(r"^\d+(st|nd|rd|th) ")  # '12th Division Commander'
+DIRECTION_PATTERN = re.compile(r"^(East|West|North|South|G) Army ")  # 'East Army Commander'
+POSSESSIVE_PATTERN = re.compile(r"^.+'s? (\w+)$")  # "Iceburg's pet" -> 'Pet'
+
+# --- Non-canon sources ---
+
+NON_CANON_SOURCE_MERGES = {
+    "WANTED": "Wanted!",
+    "Jump Super Stars (One-Shot)": "Jump Super Stars",
+    "One Piece - Defeat Him! The Pirate Ganzack (Novel)": "One Piece - Defeat Him! The Pirate Ganzack",
+    "Romance Dawn, Version 1": "Romance Dawn",
+    "Romance Dawn, Version 2": "Romance Dawn",
+    "One Piece Odyssey , Reunion of Memories": "One Piece Odyssey",
+    "Tokyo One Piece Tower X DAZZLE Immersive Theater: When the Box of Time Opens": "Tokyo One Piece Tower",
+    "One Piece Card Battle Hobby Strongest Kizuna Boost": "One Piece Kizuna Boost",
+    "One Piece Kizuna Boost Card Battle Special Manga!": "One Piece Kizuna Boost",
+}
+NON_CANON_SOURCE_PATTERNS = [
+    (re.compile(r"^One Piece Premier Show \d{4}$"), "One Piece Premier Show"),
+]
+
+# Affiliations that say nothing about a group
+IGNORED_AFFILIATIONS = {
+    "None", "Civilian", "Neutral civilian", "Neutral Civilian", "Criminal", "Criminal brand",
+    "Boss", "Governor", "Slavery", "Sealed", "Easter Egg",
+    "His own crew", "his own crew", "His original crew", "his own Mafia Family",
+    "An unnamed crew", "Pirate crew", "unnamed gang", "Unnamed kingdom",
 }
 
 # Blade names that do not name a specific blade
@@ -695,8 +842,18 @@ def is_translation(text):
     )
 
 
+def tidy_entry_text(text):
+    """Remove invisible characters and stray spaces: 'Abi 's family' -> 'Abi's family',
+    'Anti- Marine Faction' -> 'Anti-Marine Faction'."""
+    text = re.sub(r"[​-‏⁠﻿]", "", text)
+    text = re.sub(r"\s+'s\b", "'s", text)
+    text = re.sub(r"(\w)- (\w)", r"\1-\2", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def parse_list_entry(text):
     """Split 'Beasts Pirates (Tobiroppo , former)' into name, sub, former and notes."""
+    text = tidy_entry_text(text)
     brackets = re.findall(r"\(([^)]*)\)", text)
     name = BRACKET_PATTERN.sub("", text).strip()
 
@@ -707,7 +864,7 @@ def parse_list_entry(text):
     for content in brackets:
         if is_translation(content):
             continue
-        for token in content.split(","):
+        for token in re.split(r"[,;]", content):
             token = token.strip()
             if not token:
                 continue
@@ -736,7 +893,8 @@ def clean_list_field(character, field):
         return
 
     entries = []
-    for part in split_entries(value):
+    # Not at semicolons inside brackets: 'Marines (Headquarters ; SWORD)' is one entry
+    for part in split_outside_brackets(value, ";"):
         # Commas usually separate entries too, except in a few long names
         if part.startswith(NO_SPLIT_PREFIXES):
             pieces = [part]
@@ -751,41 +909,22 @@ def clean_list_field(character, field):
     character[field] = entries or None
 
 
-def put_region_first(entry):
-    """'Lvneel (North Blue)' -> 'North Blue (Lvneel)': the region is always the name."""
-    if entry["name"] in REGIONS or not entry["sub"]:
-        return
-    parts = [part.strip() for part in entry["sub"].split(",") if part.strip()]
-    regions = [part for part in parts if part in REGIONS]
-    if not regions:
-        return
-    region = regions[-1]
-    others = [part for part in parts if part != region]
-    entry["sub"] = ", ".join([entry["name"]] + others)
-    entry["name"] = region
-
-
 def clean_place_field(character, field):
-    """Like a list field, but 'Flower Capital , Wano Country' is one place in another."""
+    """Like a list field, but 'Flower Capital , Wano Country' names several places of one
+    location. All of them are kept in the sub for now; build_place_paths sorts them."""
     value = character[field]
     if value is None:
         return
 
     entries = []
-    for part in split_entries(value):
+    for part in split_outside_brackets(value, ";"):
         entry = parse_list_entry(part)
-
-        # The last part is the largest region, the others lie inside it
         pieces = [piece.strip() for piece in entry["name"].split(",") if piece.strip()]
+        pieces += [sub.strip() for sub in (entry["sub"] or "").split(",") if sub.strip()]
         if not pieces:
             continue
-        entry["name"] = pieces[-1]
-        subs = pieces[:-1]
-        if entry["sub"]:
-            subs.append(entry["sub"])
-        entry["sub"] = ", ".join(subs) or None
-
-        put_region_first(entry)
+        entry["name"] = pieces[0]
+        entry["sub"] = ", ".join(pieces[1:]) or None
         entries.append(entry)
 
     character[field] = entries or None
@@ -1112,27 +1251,63 @@ def add_named_blades(characters, blades):
         character["named_blades"] = list(found) if found else None
 
 
-def add_missing_regions(characters):
-    """'Wano Country' alone -> 'Grand Line (Wano Country)', learned from other characters."""
-    place_regions = {}
-    for c in characters:
-        for field in PLACE_FIELDS:
-            for entry in c[field] or []:
-                if entry["name"] in REGIONS and entry["sub"]:
-                    for part in entry["sub"].split(","):
-                        place_regions.setdefault(part.strip(), Counter())[entry["name"]] += 1
+def place_parts(entry):
+    """All places of an entry: 'Grand Line (Arabasta Kingdom, Alubarna)' -> the three names."""
+    return [entry["name"]] + [part.strip() for part in (entry["sub"] or "").split(",") if part.strip()]
 
+
+def tree_place(name, canon):
+    """The name of a place in the tree (places.py), or None if it is dropped."""
+    name = PLACE_RENAMES.get(name, name)
+    if name is None or name in IGNORED_PLACES:
+        return None
+    if name in SPLIT_BY_CANON:
+        name = SPLIT_BY_CANON[name][0 if canon else 1]
+    return name
+
+
+def build_place_paths(characters):
+    """Rebuild every place entry from the tree in places.py.
+
+    Only the most specific places of an entry are kept, each with its full path:
+    'Mermaid Cove, Coral Hill' -> 'Grand Line (Ryugu Kingdom, Fish-Man Island, Coral Hill,
+    Mermaid Cove)'. Two unrelated places in one entry become two entries. Places that are
+    missing in the tree go to 'Other' and are printed, so they can be added.
+    """
+    unknown = Counter()
     for c in characters:
         for field in PLACE_FIELDS:
+            entries = []
             for entry in c[field] or []:
-                regions = place_regions.get(entry["name"])
-                if entry["name"] in REGIONS or not regions:
-                    continue
-                parts = [entry["name"]] + [
-                    part.strip() for part in (entry["sub"] or "").split(",") if part.strip()
-                ]
-                entry["name"] = regions.most_common(1)[0][0]
-                entry["sub"] = ", ".join(parts)
+                places = [tree_place(part, c["canon"]) for part in place_parts(entry)]
+                places = list(dict.fromkeys(place for place in places if place))
+                for place in places:
+                    if not is_known(place):
+                        unknown[place] += 1
+                paths = [path_to(place) if is_known(place) else [OTHER, place] for place in places]
+
+                # A place that lies above another place of the entry is already in its path
+                for path in paths:
+                    if any(other != path and other[:len(path)] == path for other in paths):
+                        continue
+                    add_entry(entries, {
+                        **entry,
+                        "name": path[0],
+                        "sub": ", ".join(path[1:]) or None,
+                        "notes": list(entry["notes"]),
+                    })
+            # 'Grand Line' alone says nothing more if another entry lies inside it
+            full = [place_parts(entry) for entry in entries]
+            entries = [
+                entry for entry, parts in zip(entries, full)
+                if not any(len(other) > len(parts) and other[:len(parts)] == parts for other in full)
+            ]
+            c[field] = entries or None
+
+    if unknown:
+        print(f"Places missing in places.py ({len(unknown)}), put under {OTHER}:")
+        for place, count in unknown.most_common():
+            print(f"  {count:4}  {place}")
 
 
 def split_occupations(characters):
@@ -1150,6 +1325,140 @@ def split_occupations(characters):
                 elif twin["former"] and not entry["former"]:
                     twin.update({**entry, "name": name, "notes": list(entry["notes"])})
         c["occupations"] = entries
+
+
+def add_entry(entries, entry):
+    """Add an entry, but each (name, sub) only once; a current one wins over a former one."""
+    twin = next((e for e in entries if (e["name"], e["sub"]) == (entry["name"], entry["sub"])), None)
+    if twin is None:
+        entries.append(entry)
+    elif twin["former"] and not entry["former"]:
+        twin.update(entry)
+
+
+def merged_affiliation(entry):
+    """The entry under its common name, see AFFILIATION_MERGES, or None if it is ignored."""
+    name = entry["name"]
+    if name in IGNORED_AFFILIATIONS:
+        return None
+    entry = {**entry, "notes": list(entry["notes"])}
+
+    for pattern, note in AFFILIATION_NOTE_PATTERNS:
+        match = pattern.match(name)
+        if match:
+            name = match.group(1)
+            entry["notes"].append(note)
+
+    if name in AFFILIATION_MERGES:
+        name, sub = AFFILIATION_MERGES[name]
+        if sub:
+            entry["sub"] = ", ".join(part for part in [sub, entry["sub"]] if part)
+
+    # 'Marines (Marine 153rd Branch)' -> 'Marines (153rd Branch)'
+    if entry["sub"] and name.endswith("s"):
+        entry["sub"] = re.sub(rf"^{re.escape(name)}?\s+", "", entry["sub"])
+
+    entry["name"] = name
+    return entry
+
+
+def merge_affiliations(characters):
+    """Bring every affiliation to its common name and drop the meaningless ones."""
+    for c in characters:
+        entries = []
+        for entry in c["affiliations"] or []:
+            entry = merged_affiliation(entry)
+            if entry is None:
+                continue
+            parts = [part.strip() for part in (entry["sub"] or "").split(",") if part.strip()]
+            for part in [part for part in parts if part in OWN_GROUP_SUBS]:
+                parts.remove(part)
+                add_entry(entries, {**entry, "name": part, "sub": None, "notes": list(entry["notes"])})
+            entry["sub"] = ", ".join(parts) or None
+            add_entry(entries, entry)
+        c["affiliations"] = entries or None
+
+
+def drop_unique_entries(characters, field):
+    """Remove entries only one character has: a group of one connects nobody,
+    it only makes the shared entries count less."""
+    counts = Counter()
+    for c in characters:
+        counts.update({entry["name"] for entry in c[field] or []})
+    for c in characters:
+        entries = [entry for entry in c[field] or [] if counts[entry["name"]] > 1]
+        c[field] = entries or None
+    print(f"{field}: dropped {sum(1 for count in counts.values() if count == 1)} unique entries")
+
+
+def unify_case(characters, field):
+    """'bandit' and 'Bandit' -> one spelling for all: capitalized if there is one, else the most common."""
+    spellings = {}
+    for c in characters:
+        for entry in c[field] or []:
+            spellings.setdefault(entry["name"].lower(), Counter())[entry["name"]] += 1
+    for c in characters:
+        for entry in c[field] or []:
+            counts = spellings[entry["name"].lower()]
+            entry["name"] = max(counts, key=lambda name: (name[:1].isupper(), counts[name]))
+
+
+def base_occupation(name, known):
+    """'12th Division Commander' -> 'Division Commander', 'King of Arabasta' -> 'King',
+    'Marine Commodore' -> 'Commodore', "Iceburg's pet" -> 'Pet'."""
+    if name in OCCUPATION_KEEP:
+        return name
+    name = ORDINAL_PATTERN.sub("", name)
+    name = DIRECTION_PATTERN.sub("Army ", name)
+    name = OCCUPATION_RENAMES.get(name, name)
+
+    if name.startswith("Marine ") and name.removeprefix("Marine ") in MARINE_RANKS:
+        return name.removeprefix("Marine ")
+
+    # 'Chief of Staff of the Revolutionary Army': the longest known part before an ' of '
+    words = re.split(r" of ", name, flags=re.IGNORECASE)  # also 'Princess Of Dressrosa'
+    for end in range(len(words) - 1, 0, -1):
+        head = " of ".join(words[:end])
+        if head in OCCUPATION_HEADS or head in known:
+            return head
+
+    match = POSSESSIVE_PATTERN.match(name)
+    if match and match.group(1).lower() in POSSESSIVE_ROLES:
+        return match.group(1).title()
+    return name
+
+
+def merge_occupations(characters):
+    """Bring every occupation to its base form, see base_occupation."""
+    unify_case(characters, "occupations")
+    known = {entry["name"] for c in characters for entry in c["occupations"] or []}
+    for c in characters:
+        entries = []
+        for entry in c["occupations"] or []:
+            if IGNORED_OCCUPATION_PATTERN.match(entry["name"]):
+                continue
+            add_entry(entries, {**entry, "name": base_occupation(entry["name"], known)})
+        c["occupations"] = entries or None
+
+
+def merge_non_canon_sources(characters):
+    """'One Piece Premier Show 2018' -> 'One Piece Premier Show' and similar.
+    A source only one character has is dropped; the legend then shows the type."""
+    for c in characters:
+        source = c["non_canon_source"]
+        if source is None:
+            continue
+        source = tidy_entry_text(source)
+        source = NON_CANON_SOURCE_MERGES.get(source, source)
+        for pattern, merged in NON_CANON_SOURCE_PATTERNS:
+            if pattern.match(source):
+                source = merged
+        c["non_canon_source"] = source
+
+    counts = Counter(c["non_canon_source"] for c in characters if c["non_canon_source"])
+    for c in characters:
+        if c["non_canon_source"] and counts[c["non_canon_source"]] == 1:
+            c["non_canon_source"] = None
 
 
 def singularize_occupations(characters):
@@ -1252,9 +1561,15 @@ def clean():
 
     add_cover_stories(merged, cover_stories)
     add_named_blades(merged, blades)
-    add_missing_regions(merged)
+    build_place_paths(merged)
+    merge_occupations(merged)
     singularize_occupations(merged)
     split_occupations(merged)
+    merge_affiliations(merged)
+    unify_case(merged, "affiliations")
+    merge_non_canon_sources(merged)
+    for field in ["affiliations", "occupations"]:
+        drop_unique_entries(merged, field)
     add_display_names(merged)
     merged = [order_fields(c) for c in merged]
 

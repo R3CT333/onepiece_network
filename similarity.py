@@ -6,6 +6,7 @@ from datetime import date
 import numpy as np
 
 from cleaner import CLEAN_FILE
+from places import SEA_LEVELS
 from scraper import load_json
 
 # --- Settings: shape of the curve for numbers ---
@@ -130,6 +131,7 @@ FLAGGED_FACTOR = 0.5  # former, notes or role variants
 WORD_MATCH_FACTOR = 0.5  # occupations that only share a word
 NON_CANON_GROUP_FACTOR = 0.2  # canon and non-canon character sharing a group
 PARTIAL_MATCH_SIMILARITY = 0.5  # single modes: entries that only share a broader level
+REGION_MATCH_SIMILARITY = 0.1  # single modes: places that only share a sea, or Paradise / New World
 
 STOPWORDS = {"of", "the", "and", "a", "an", "to", "in", "on", "for", "at"}
 
@@ -629,6 +631,8 @@ class Similarity:
                     strength = size_weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
                 elif tokens_a == tokens_b:
                     strength = 1.0  # exactly the same, like Clones and Clones
+                elif shared <= SEA_LEVELS:
+                    strength = REGION_MATCH_SIMILARITY  # only the same sea, like Wano and Dressrosa
                 else:
                     strength = PARTIAL_MATCH_SIMILARITY  # only a broader level, like Clones and Cyborgs
                 if is_flagged(ea) or is_flagged(eb):
@@ -659,8 +663,9 @@ class Similarity:
                 strength = self.weight(count, AFFILIATION_FULL_SIZE, GROUP_SIZE_EXPONENT)
                 if is_flagged(ea) or is_flagged(eb):
                     strength *= FLAGGED_FACTOR
-                # A movie or game character's membership only exists outside the story
-                if a["canon"] != b["canon"]:
+                # A movie or game character's membership only exists outside the story.
+                # Only in the overall mode: in the single mode all Marines are just Marines
+                if self.size_weighting and a["canon"] != b["canon"]:
                     strength *= NON_CANON_GROUP_FACTOR
                 pairs.append((strength, i, j))
         return self.aggregate(best_matches(pairs), len(a["affiliations"]), len(b["affiliations"]))
