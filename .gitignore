@@ -222,5 +222,7 @@ __marimo__/
 # Downloaded character images
 data/images/
 
-
 explore_*.py
+
+# Precomputed similarity graph, can be rebuilt
+data/similarity_graph.npz

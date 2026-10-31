@@ -3,6 +3,11 @@ import re
 from collections import Counter
 from datetime import date
 
+import numpy as np
+
+from cleaner import CLEAN_FILE
+from scraper import load_json
+
 # --- Settings: shape of the curve for numbers ---
 
 CURVE_SHARPNESS = 1.75  # 2 = flat bell, 1 = sharp peak
@@ -18,8 +23,74 @@ AGE_OFFSET = 10  # added to both ages before comparing their ratio
 AGE_WIDTH = 0.45  # on the ratio scale, gives 19 vs 29 about 0.70
 HEIGHT_FACTOR = 1.5
 BOUNTY_FACTOR = 3
-DORIKI_FACTOR = 1.15
+DORIKI_FACTOR = 1.2
+DORIKI_SHARPNESS = 1.0  # like chapters: a longer tail keeps distant values faintly connected
 BIRTHDAY_WIDTH = 30  # days
+
+# --- Settings: precomputed graph ---
+
+GRAPH_FILE = "data/similarity_graph.npz"
+TOP_K = 150  # strongest bands kept per character and mode
+MIN_SIMILARITY = 0.01  # weaker bands are practically slack and dropped
+
+# Single modes that are not shown, only used in the overall similarity
+SKIPPED_SINGLE_MODES = {"doriki"}
+
+# Single modes that are plain, independent categories: no bands, every character is pulled
+# to the centre of its group instead. Gender and blood type keep their bands, because
+# their sub types are partly similar to each other. Mode -> function giving the group of a character (None: no data)
+GROUP_MODES = {
+    "canon": lambda c: "canon" if c["canon"] else "non-canon",
+    "status": lambda c: c["status"],
+    "debut_part": lambda c: c["debut_part"],
+    "debut_saga": lambda c: c["debut_saga"],
+    "debut_arc": lambda c: c["debut_arc"],
+    "named_blades": lambda c: "blade owner" if c["named_blades"] else None,
+    "live_action": lambda c: "live action" if c["live_action_actors"] else None,
+}
+
+# Number modes: every character keeps bands to at least a few nearest neighbours,
+# so that the chain from small to large does not break at its sparse ends
+NUMBER_MODES = ["chapter", "episode", "year", "age", "height", "bounty", "doriki", "birthday"]
+MIN_PARTNERS = 3
+FORCED_SIMILARITY = 0.5  # strength of such a forced band
+
+# Single modes with very uneven numbers: compared by their position in the sorted order
+# (0 = smallest, 1 = largest) instead of their value, so the chain is equally strong everywhere
+RANK_MODES = ["age", "height", "bounty"]
+RANK_WIDTH = 0.05  # share of the order: characters this far apart are still clearly similar
+
+# Fields that show whether a character has data for a mode (any of them filled is enough)
+FEATURE_DATA_FIELDS = {
+    "status": ["status"],
+    "debut_part": ["debut_part"],
+    "debut_saga": ["debut_saga"],
+    "debut_arc": ["debut_arc"],
+    "chapter": ["chapter"],
+    "episode": ["episode"],
+    "year": ["year"],
+    "gender": ["gender"],
+    "races": ["races"],
+    "age": ["age"],
+    "height": ["height"],
+    "blood_type": ["blood_type"],
+    "birthday": ["birthday_month"],
+    "bounty": ["bounty"],
+    "doriki": ["doriki"],
+    "haki": ["haki"],
+    "fighting_styles": ["fighting_styles"],
+    "named_blades": ["named_blades"],
+    "devil_fruit": ["devil_fruit_class"],
+    "origin": ["origin"],
+    "residences": ["residences"],
+    "affiliations": ["affiliations"],
+    "occupations": ["occupations"],
+    "cover_stories": ["cover_stories"],
+    "antagonist_sagas": ["antagonist_sagas"],
+    "non_canon_origin": ["non_canon_type"],
+    "voice_actors": ["japanese_voice_actors"],
+    "live_action": ["live_action_actors"],
+}
 
 # --- Settings: categories and special values ---
 
@@ -58,6 +129,7 @@ ACTOR_SIZE_EXPONENT = 0.25  # 'sehr sanft'
 FLAGGED_FACTOR = 0.5  # former, notes or role variants
 WORD_MATCH_FACTOR = 0.5  # occupations that only share a word
 NON_CANON_GROUP_FACTOR = 0.2  # canon and non-canon character sharing a group
+PARTIAL_MATCH_SIMILARITY = 0.5  # single modes: entries that only share a broader level
 
 STOPWORDS = {"of", "the", "and", "a", "an", "to", "in", "on", "for", "at"}
 
@@ -215,9 +287,12 @@ class Similarity:
 
     Counts over all characters (how many share a place, a group, a voice actor ...)
     are computed once here, so every comparison afterwards is fast.
+    With size_weighting off (single modes), big groups count as much as small ones,
+    and lists are compared by the share of matching entries.
     """
 
-    def __init__(self, characters):
+    def __init__(self, characters, size_weighting=True):
+        self.size_weighting = size_weighting
         self.cover_counts = Counter()
         self.token_counts = {field: Counter() for field in TOKEN_FIELDS}
         # Group sizes: all members, current members, current canon members
@@ -282,7 +357,7 @@ class Similarity:
             "blood_type": self.blood_type,
             "birthday": self.birthday,
             "bounty": self.bounty,
-            "doriki": lambda a, b: self.ratio(a, b, "doriki", DORIKI_FACTOR),
+            "doriki": lambda a, b: self.ratio(a, b, "doriki", DORIKI_FACTOR, DORIKI_SHARPNESS),
             "haki": self.haki,
             "fighting_styles": lambda a, b: self.tokens(a, b, "fighting_styles"),
             "named_blades": self.named_blades,
@@ -302,10 +377,12 @@ class Similarity:
         """All feature similarities of two characters. None means: not comparable."""
         return {name: function(a, b) for name, function in self.features.items()}
 
-    def overall(self, a, b):
+    def overall(self, a, b, values=None):
         """Overall similarity: every match fills its weighted share of what is missing."""
+        if values is None:
+            values = self.compare(a, b)
         strengths = []
-        for feature, value in self.compare(a, b).items():
+        for feature, value in values.items():
             if value is None:
                 continue
             strength = OVERALL_WEIGHTS[feature] * value
@@ -328,6 +405,20 @@ class Similarity:
         else:
             return 1.0
         return size_weight(count, RARITY_FULL_SIZE, RARITY_EXPONENT)
+
+    def weight(self, count, full_size, exponent):
+        """Size weight of a group, or always 1 when size weighting is switched off."""
+        if not self.size_weighting:
+            return 1.0
+        return size_weight(count, full_size, exponent)
+
+    def aggregate(self, strengths, size_a, size_b):
+        """Several matches. Overall: each fills its share of the rest, so a few strong
+        matches are enough. Single modes: the share of entries that match, so that two
+        Longarms (Longarm + Human) are closer than a Longarm and a plain Human."""
+        if self.size_weighting:
+            return combine(strengths)
+        return sum(strengths) / max(size_a, size_b)
 
     # --- Categories ---
 
@@ -357,13 +448,13 @@ class Similarity:
             return None
         return curve(abs(a[field] - b[field]), width, sharpness)
 
-    def ratio(self, a, b, field, factor):
+    def ratio(self, a, b, field, factor, sharpness=CURVE_SHARPNESS):
         va, vb = a[field], b[field]
         if not isinstance(va, (int, float)) or not isinstance(vb, (int, float)):
             return None
         if va <= 0 or vb <= 0:
             return None
-        return curve(abs(math.log(va / vb)), math.log(factor))
+        return curve(abs(math.log(va / vb)), math.log(factor), sharpness)
 
     def age(self, a, b):
         if a["age"] is None or b["age"] is None:
@@ -460,15 +551,28 @@ class Similarity:
         """Plain lists like haki or sagas: every shared value counts by its size."""
         if not a[field] or not b[field]:
             return None
-        shared = set(a[field]) & set(b[field])
+        values_a, values_b = set(a[field]), set(b[field])
         strengths = [
-            size_weight(counts[value], GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
-            for value in shared
+            self.weight(counts[value], GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
+            for value in values_a & values_b
         ]
-        return combine(strengths)
+        return self.aggregate(strengths, len(values_a), len(values_b))
 
     def haki(self, a, b):
-        return self.shared_values(a, b, "haki", self.haki_counts)
+        if self.size_weighting:
+            return self.shared_values(a, b, "haki", self.haki_counts)
+        if not a["haki"] or not b["haki"]:
+            return None
+        # Single mode: rare kinds weigh more, so Conqueror's Haki and the Voice of All
+        # Things separate clearly from the common Armament and Observation Haki
+        haki_a, haki_b = set(a["haki"]), set(b["haki"])
+
+        def weight(kind):
+            return 1 / math.sqrt(self.haki_counts[kind])
+
+        shared = sum(weight(kind) for kind in haki_a & haki_b)
+        total = sum(weight(kind) for kind in haki_a | haki_b)
+        return shared / total
 
     def antagonist_sagas(self, a, b):
         return self.shared_values(a, b, "antagonist_sagas", self.antagonist_counts)
@@ -476,6 +580,8 @@ class Similarity:
     def named_blades(self, a, b):
         if not a["named_blades"] or not b["named_blades"]:
             return None
+        if not self.size_weighting:
+            return 1.0  # single mode: only whether someone owns a famous blade
         pairs = []
         for i, ba in enumerate(a["named_blades"]):
             for j, bb in enumerate(b["named_blades"]):
@@ -484,23 +590,26 @@ class Similarity:
                     strength = 1.0
                 elif ba["grade"] == bb["grade"] and ba["grade"] not in UNGRADED:
                     count = self.blade_grade_counts[ba["grade"]]
-                    strength = BLADE_SAME_GRADE * size_weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
+                    strength = BLADE_SAME_GRADE * self.weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
                 else:
                     continue
                 if ba["non_canon"] or bb["non_canon"]:
                     strength *= BLADE_NON_CANON_FACTOR
                 pairs.append((strength, i, j))
-        return combine(best_matches(pairs))
+        return self.aggregate(best_matches(pairs), len(a["named_blades"]), len(b["named_blades"]))
 
     def cover_stories(self, a, b):
         if not a["cover_stories"] or not b["cover_stories"]:
             return None
-        shared = set(a["cover_stories"]) & set(b["cover_stories"])
-        strengths = [
-            COVER_MATCH_SHARE * size_weight(self.cover_counts[story], COVER_FULL_SIZE, 0.5)
-            for story in shared
-        ]
-        return combine(strengths)
+        stories_a, stories_b = set(a["cover_stories"]), set(b["cover_stories"])
+        strengths = []
+        for story in stories_a & stories_b:
+            if self.size_weighting:
+                count = self.cover_counts[story]
+                strengths.append(COVER_MATCH_SHARE * size_weight(count, COVER_FULL_SIZE, 0.5))
+            else:
+                strengths.append(1.0)
+        return self.aggregate(strengths, len(stories_a), len(stories_b))
 
     def tokens(self, a, b, field):
         """Entries with levels (places, races, fighting styles): most specific match counts."""
@@ -510,16 +619,22 @@ class Similarity:
         pairs = []
         for i, ea in enumerate(a[field]):
             for j, eb in enumerate(b[field]):
-                shared = place_tokens(ea) & place_tokens(eb)
+                tokens_a, tokens_b = place_tokens(ea), place_tokens(eb)
+                shared = tokens_a & tokens_b
                 if not shared:
                     continue
-                # The most specific shared value is the one with the fewest characters
-                count = min(counts[token] for token in shared)
-                strength = size_weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
+                if self.size_weighting:
+                    # The most specific shared value is the one with the fewest characters
+                    count = min(counts[token] for token in shared)
+                    strength = size_weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
+                elif tokens_a == tokens_b:
+                    strength = 1.0  # exactly the same, like Clones and Clones
+                else:
+                    strength = PARTIAL_MATCH_SIMILARITY  # only a broader level, like Clones and Cyborgs
                 if is_flagged(ea) or is_flagged(eb):
                     strength *= FLAGGED_FACTOR
                 pairs.append((strength, i, j))
-        return combine(best_matches(pairs))
+        return self.aggregate(best_matches(pairs), len(a[field]), len(b[field]))
 
     def group_size(self, name, sub=None):
         """Size of a group: its current canon members, else current, else all members."""
@@ -541,14 +656,14 @@ class Similarity:
                     count = self.group_size(ea["name"], ea["sub"])
                 else:
                     count = self.group_size(ea["name"])
-                strength = size_weight(count, AFFILIATION_FULL_SIZE, GROUP_SIZE_EXPONENT)
+                strength = self.weight(count, AFFILIATION_FULL_SIZE, GROUP_SIZE_EXPONENT)
                 if is_flagged(ea) or is_flagged(eb):
                     strength *= FLAGGED_FACTOR
                 # A movie or game character's membership only exists outside the story
                 if a["canon"] != b["canon"]:
                     strength *= NON_CANON_GROUP_FACTOR
                 pairs.append((strength, i, j))
-        return combine(best_matches(pairs))
+        return self.aggregate(best_matches(pairs), len(a["affiliations"]), len(b["affiliations"]))
 
     def occupations(self, a, b):
         if not a["occupations"] or not b["occupations"]:
@@ -558,19 +673,19 @@ class Similarity:
             for j, eb in enumerate(b["occupations"]):
                 if ea["name"] == eb["name"]:
                     count = self.occupation_counts[ea["name"]]
-                    strength = size_weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
+                    strength = self.weight(count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT)
                 else:
                     shared = words(ea["name"]) & words(eb["name"])
                     if not shared:
                         continue
                     count = min(self.word_counts[word] for word in shared)
-                    strength = WORD_MATCH_FACTOR * size_weight(
+                    strength = WORD_MATCH_FACTOR * self.weight(
                         count, GROUP_FULL_SIZE, GROUP_SIZE_EXPONENT
                     )
                 if is_flagged(ea) or is_flagged(eb):
                     strength *= FLAGGED_FACTOR
                 pairs.append((strength, i, j))
-        return combine(best_matches(pairs))
+        return self.aggregate(best_matches(pairs), len(a["occupations"]), len(b["occupations"]))
 
     def voice_actors(self, a, b):
         actors_a, actors_b = a["japanese_voice_actors"], b["japanese_voice_actors"]
@@ -582,14 +697,185 @@ class Similarity:
                 if ea["name"] != eb["name"]:
                     continue
                 count = self.actor_counts[ea["name"]]
-                strength = size_weight(count, ACTOR_FULL_SIZE, ACTOR_SIZE_EXPONENT)
+                strength = self.weight(count, ACTOR_FULL_SIZE, ACTOR_SIZE_EXPONENT)
                 # Role variants like 'young' or 'OVA' count half, time spans fully
                 if is_role_variant(ea) or is_role_variant(eb) or is_flagged(ea) or is_flagged(eb):
                     strength *= FLAGGED_FACTOR
                 pairs.append((strength, i, j))
-        return combine(best_matches(pairs))
+        return self.aggregate(best_matches(pairs), len(actors_a), len(actors_b))
 
     def live_action(self, a, b):
         if not a["live_action_actors"] or not b["live_action_actors"]:
             return None
         return 1.0
+
+
+# --- Precomputing the graph for the simulation ---
+
+
+def has_data(character, feature):
+    """True if the character has any value for this feature."""
+    fields = FEATURE_DATA_FIELDS.get(feature)
+    if fields is None:
+        return True  # features like canon always have a value
+    return any(character[field] not in (None, [], "") for field in fields)
+
+
+def number_value(character, mode):
+    """The plain number of a character in a rank mode, or NaN ('Unknown' bounty included)."""
+    value = character[mode]
+    return float(value) if isinstance(value, (int, float)) else np.nan
+
+
+def rank_positions(values, rng):
+    """Position of every value in the sorted order, from 0 (smallest) to 1 (largest).
+
+    Equal values get consecutive positions in random order, so that a common value
+    like age 25 does not become a closed group but stays part of the chain.
+    Missing values (NaN) stay NaN.
+    """
+    positions = np.full(len(values), np.nan)
+    valid = np.where(~np.isnan(values))[0]
+    if len(valid) < 2:
+        return positions
+
+    # Sort by value; among equal values by a random number
+    order = np.lexsort((rng.random(len(valid)), values[valid]))
+    positions[valid[order]] = np.arange(len(valid)) / (len(valid) - 1)
+    return positions
+
+
+def strongest(row, top_k, minimum, rng, min_partners=0):
+    """The top_k strongest bands of a row that reach the minimum, as (indices, values).
+
+    Among equal values the choice is random, otherwise every character would pick
+    the same partners (the last ones in the list). With min_partners, that many of
+    the closest partners are always kept, even if they are below the minimum; their
+    bands get FORCED_SIMILARITY.
+    """
+    valid = np.where(~np.isnan(row))[0]
+    if len(valid) == 0:
+        return valid, row[valid]
+
+    jitter = rng.random(len(valid)) * 1e-6  # tiny, only breaks ties
+    order = valid[np.argsort(row[valid] + jitter)[::-1]][:top_k]
+
+    count = max(int((row[order] >= minimum).sum()), min(min_partners, len(order)))
+    chosen = order[:count]
+    values = row[chosen].copy()
+    values[values < minimum] = FORCED_SIMILARITY
+    return chosen, values
+
+
+def merge_directions(rows, cols, values, n):
+    """Turn bands i->j and j->i into one band per pair."""
+    first = np.minimum(rows, cols)
+    second = np.maximum(rows, cols)
+    keys = first.astype(np.int64) * n + second
+    _, unique_index = np.unique(keys, return_index=True)
+    return first[unique_index], second[unique_index], values[unique_index]
+
+
+def group_numbers(labels):
+    """Turn group labels into numbers 0, 1, 2 ...; None (no data) gets its own number too."""
+    numbers = {}
+    return np.array([numbers.setdefault(label, len(numbers)) for label in labels], dtype=np.int32)
+
+
+def build_graph(characters):
+    """Compare every pair once per side, keep the strongest bands of every mode, save them.
+
+    Plain category modes get no bands, only a group number per character. In the other
+    single modes, characters without data form a group as well instead of using bands.
+    """
+    # Overall: size weighting on. Single modes: off, so that big groups form islands too.
+    weighted = Similarity(characters)
+    similarity = Similarity(characters, size_weighting=False)
+
+    single_modes = [f for f in similarity.features if f not in SKIPPED_SINGLE_MODES]
+    band_modes = ["overall"] + [m for m in single_modes if m not in GROUP_MODES]
+    n = len(characters)
+    edges = {mode: ([], [], []) for mode in band_modes}
+    rng = np.random.default_rng(1)
+
+    # Groups and 'no data' of every single mode
+    groups, missing = {}, {}
+    for mode in single_modes:
+        if mode in GROUP_MODES:
+            labels = [GROUP_MODES[mode](c) for c in characters]
+            missing[mode] = np.array([label is None for label in labels])
+            groups[mode] = group_numbers(labels)
+        else:
+            missing[mode] = np.array([not has_data(c, mode) for c in characters])
+            groups[mode] = np.where(missing[mode], 0, -1).astype(np.int32)  # -1: no group
+
+    # Rank modes: every character's position in the sorted order of that number
+    ranks = {
+        mode: rank_positions(np.array([number_value(c, mode) for c in characters]), rng)
+        for mode in RANK_MODES
+    }
+    unknown_bounty = np.array([c["bounty"] == "Unknown" for c in characters])
+
+    for i, a in enumerate(characters):
+        rows = {mode: np.full(n, np.nan, dtype=np.float32) for mode in band_modes}
+        for j, b in enumerate(characters):
+            if i == j:
+                continue
+            values = similarity.compare(a, b)
+            for feature, value in values.items():
+                if value is not None and feature in rows:
+                    rows[feature][j] = value
+            rows["overall"][j] = weighted.overall(a, b)
+
+        # Rank modes: replace the value comparison by the distance in the sorted order
+        for mode, positions in ranks.items():
+            if np.isnan(positions[i]):
+                continue
+            both = ~np.isnan(positions)
+            both[i] = False
+            distance = np.abs(positions[both] - positions[i]) / RANK_WIDTH
+            rows[mode][both] = np.exp(-CURVE_SCALE * distance ** CURVE_SHARPNESS)
+
+        # Bounty 'Unknown' is its own group in the single mode
+        if unknown_bounty[i]:
+            others = unknown_bounty.copy()
+            others[i] = False
+            rows["bounty"][others] = 1.0
+
+        for mode, row in rows.items():
+            if mode != "overall" and missing[mode][i]:
+                continue  # held together by its 'no data' group, no bands needed
+            min_partners = MIN_PARTNERS if mode in NUMBER_MODES else 0
+            best, best_values = strongest(row, TOP_K, MIN_SIMILARITY, rng, min_partners)
+            mode_rows, mode_cols, mode_values = edges[mode]
+            mode_rows.extend([i] * len(best))
+            mode_cols.extend(best.tolist())
+            mode_values.extend(best_values.tolist())
+
+        if (i + 1) % 100 == 0:
+            print(f"{i + 1}/{n} characters done")
+
+    arrays = {"names": np.array([c["display_name"] for c in characters])}
+    for mode in ["overall"] + single_modes:
+        mode_rows, mode_cols, mode_values = edges.get(mode, ([], [], []))
+        r, c, v = merge_directions(
+            np.array(mode_rows, dtype=np.int32),
+            np.array(mode_cols, dtype=np.int32),
+            np.array(mode_values, dtype=np.float32),
+            n,
+        )
+        arrays[f"{mode}__rows"] = r
+        arrays[f"{mode}__cols"] = c
+        arrays[f"{mode}__values"] = v
+        if mode in groups:
+            arrays[f"{mode}__groups"] = groups[mode]
+            arrays[f"{mode}__missing"] = missing[mode]  # for placing 'no data' aside
+        group_count = len(set(groups[mode].tolist()) - {-1}) if mode in groups else 0
+        print(f"{mode:18} {len(v):8} bands  {group_count:4} groups")
+
+    np.savez_compressed(GRAPH_FILE, **arrays)
+    print(f"Saved graph to {GRAPH_FILE}")
+
+
+if __name__ == "__main__":
+    build_graph(load_json(CLEAN_FILE, []))

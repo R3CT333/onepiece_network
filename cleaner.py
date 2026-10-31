@@ -186,6 +186,18 @@ IGNORED_CATEGORIES = {
     "Franky": {"Toys"},  # only mistaken for a toy in Dressrosa
 }
 
+# Categories inside a topic tree that are not really part of that topic:
+# replaced by another category of the same tree, or ignored if replaced by None
+THEME_CATEGORY_REPLACEMENTS = {
+    "races": {"Gorgon Sisters": "Kuja"},  # a title of the three Boa sisters, not a race
+}
+
+# Top level regions of the world: in places they come first, everything else lies inside
+REGIONS = {
+    "East Blue", "West Blue", "North Blue", "South Blue",
+    "Grand Line", "New World", "Paradise", "Red Line", "Calm Belt",
+}
+
 # Haki categories -> short names
 HAKI_NAMES = {
     "Armament Haki Users": "Armament",
@@ -196,6 +208,12 @@ HAKI_NAMES = {
 
 # All vice admirals use these, as the wiki states
 VICE_ADMIRAL_HAKI = {"Armament", "Observation"}
+
+# Occupations the wiki writes in two ways: 'Pirate Captain' (Roger) or 'Pirate' and
+# 'Captain' as two entries (Bluejam). Split into the separate entries everywhere.
+OCCUPATION_SPLITS = {
+    "Pirate Captain": ["Pirate", "Captain"],
+}
 
 # Blade names that do not name a specific blade
 IGNORED_BLADE_NAMES = {"Unknown"}
@@ -733,6 +751,20 @@ def clean_list_field(character, field):
     character[field] = entries or None
 
 
+def put_region_first(entry):
+    """'Lvneel (North Blue)' -> 'North Blue (Lvneel)': the region is always the name."""
+    if entry["name"] in REGIONS or not entry["sub"]:
+        return
+    parts = [part.strip() for part in entry["sub"].split(",") if part.strip()]
+    regions = [part for part in parts if part in REGIONS]
+    if not regions:
+        return
+    region = regions[-1]
+    others = [part for part in parts if part != region]
+    entry["sub"] = ", ".join([entry["name"]] + others)
+    entry["name"] = region
+
+
 def clean_place_field(character, field):
     """Like a list field, but 'Flower Capital , Wano Country' is one place in another."""
     value = character[field]
@@ -753,6 +785,7 @@ def clean_place_field(character, field):
             subs.append(entry["sub"])
         entry["sub"] = ", ".join(subs) or None
 
+        put_region_first(entry)
         entries.append(entry)
 
     character[field] = entries or None
@@ -972,7 +1005,11 @@ def add_category_fields(character, categories, trees):
 
     def paths(theme):
         found = []
+        replacements = THEME_CATEGORY_REPLACEMENTS.get(theme, {})
         for key in keys:
+            key = replacements.get(key, key)
+            if key is None:
+                continue
             found.extend(trees.get(theme, {}).get(key, []))
             found.extend(EXTRA_CATEGORY_PATHS.get(theme, {}).get(key, []))
         return found
@@ -1005,6 +1042,9 @@ def add_category_fields(character, categories, trees):
             haki.add(HAKI_NAMES[last])
         if last == "Marine Vice Admirals":
             haki |= VICE_ADMIRAL_HAKI
+    # Whoever has Conqueror's Haki can be assumed to have the other two as well
+    if "Supreme King" in haki:
+        haki |= {"Armament", "Observation"}
     character["haki"] = sorted(haki) or None
 
     # Antagonist sagas: 'Wano Country Saga Antagonists' -> 'Wano Country'
@@ -1070,6 +1110,46 @@ def add_named_blades(characters, blades):
     for character in characters:
         found = page_blades.get(character["page"])
         character["named_blades"] = list(found) if found else None
+
+
+def add_missing_regions(characters):
+    """'Wano Country' alone -> 'Grand Line (Wano Country)', learned from other characters."""
+    place_regions = {}
+    for c in characters:
+        for field in PLACE_FIELDS:
+            for entry in c[field] or []:
+                if entry["name"] in REGIONS and entry["sub"]:
+                    for part in entry["sub"].split(","):
+                        place_regions.setdefault(part.strip(), Counter())[entry["name"]] += 1
+
+    for c in characters:
+        for field in PLACE_FIELDS:
+            for entry in c[field] or []:
+                regions = place_regions.get(entry["name"])
+                if entry["name"] in REGIONS or not regions:
+                    continue
+                parts = [entry["name"]] + [
+                    part.strip() for part in (entry["sub"] or "").split(",") if part.strip()
+                ]
+                entry["name"] = regions.most_common(1)[0][0]
+                entry["sub"] = ", ".join(parts)
+
+
+def split_occupations(characters):
+    """'Pirate Captain' -> 'Pirate' and 'Captain', so both spellings of the wiki match."""
+    for c in characters:
+        if not c["occupations"]:
+            continue
+        entries = []
+        for entry in c["occupations"]:
+            for name in OCCUPATION_SPLITS.get(entry["name"], [entry["name"]]):
+                # Keep an entry only once; a current one wins over a former one
+                twin = next((e for e in entries if e["name"] == name), None)
+                if twin is None:
+                    entries.append({**entry, "name": name, "notes": list(entry["notes"])})
+                elif twin["former"] and not entry["former"]:
+                    twin.update({**entry, "name": name, "notes": list(entry["notes"])})
+        c["occupations"] = entries
 
 
 def singularize_occupations(characters):
@@ -1172,7 +1252,9 @@ def clean():
 
     add_cover_stories(merged, cover_stories)
     add_named_blades(merged, blades)
+    add_missing_regions(merged)
     singularize_occupations(merged)
+    split_occupations(merged)
     add_display_names(merged)
     merged = [order_fields(c) for c in merged]
 
