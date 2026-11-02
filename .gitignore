@@ -238,3 +238,11 @@ data/relationships_explore.txt
 data/chapter0.txt
 data/members_*.txt
 data/pages_failed.json
+
+
+list_values.py
+list_places.py
+list_members.py
+profile_simulation.py
+check_chapter0.py
+explore_testing2
