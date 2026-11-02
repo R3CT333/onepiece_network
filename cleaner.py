@@ -1,14 +1,16 @@
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from places import (
     IGNORED_PLACES, OTHER, PLACE_RENAMES, SPLIT_BY_CANON, TOP_LEVEL, is_known, path_to,
 )
+from groups import AFFILIATION_PARENTS, OCCUPATION_PARENTS, parents_of
 from arcs import ARCS, SAGA_PARTS, find_arc
 from scraper import (
     BLADES_FILE,
     CATEGORIES_FILE,
     CATEGORY_TREES_FILE,
+    RELATIONSHIPS_FILE,
     CHARACTERS_FILE,
     COVER_STORIES_FILE,
     INFOBOXES_FILE,
@@ -183,6 +185,11 @@ EXTRA_CATEGORY_PATHS = {
         "Water Gun Users": [["Fighters Who Use Weapons", "Gunmen", "Water Gun Users"]],
     },
 }
+
+# Categories the wiki misses for a whole group of characters: name pattern -> category
+NAME_CATEGORIES = [
+    (re.compile(r"^PX-"), "Pacifista"),  # the PX units are the original Pacifista
+]
 
 # Categories that are wrong or misleading for a page, ignored by hand
 IGNORED_CATEGORIES = {
@@ -434,6 +441,8 @@ FIELD_ORDER = [
     # Cast
     "japanese_voice_actors",
     "live_action_actors",
+    # Relationships
+    "relationships",
 ]
 
 # Japanese characters (hiragana, katakana, kanji)
@@ -603,16 +612,66 @@ def drop_parent_paths(paths):
     ]
 
 
-def entries_from_paths(paths, start):
+# Race categories the wiki files in two places: (race, first sub level) -> race to use
+RACE_MOVES = {
+    ("Humans", "Human Hybrids"): "Hybrids",  # also filed under Hybrids, keep them all there
+}
+
+
+def move_race_entries(entries):
+    """Put race entries that the wiki files in two places into one, see RACE_MOVES."""
+    if not entries:
+        return entries
+    moved = []
+    for entry in entries:
+        first_sub = (entry["sub"] or "").split(",")[0].strip()
+        name = RACE_MOVES.get((entry["name"], first_sub), entry["name"])
+        new = {**entry, "name": name}
+        if not any(e["name"] == new["name"] and e["sub"] == new["sub"] for e in moved):
+            moved.append(new)
+    return moved
+
+
+def complete_tree_paths(tree):
+    """The scraper opens a category reachable on several ways only once, so the
+    categories below it only got the path through the first way. Rebuild every path
+    from all parents: Pacifista lies below Laser Weapon Users, which lies below
+    Technology and Weapons, so Pacifista gets both paths."""
+    parents = {}
+    for name, paths in tree.items():
+        parents[name] = {tuple(path[:-1]) for path in paths}
+
+    complete = {}
+
+    def all_paths(name, visiting=()):
+        if name in complete:
+            return complete[name]
+        if name in visiting:
+            return []
+        result = []
+        for parent_path in parents.get(name, {()}):
+            if not parent_path:
+                result.append([name])
+                continue
+            for path in all_paths(parent_path[-1], visiting + (name,)):
+                result.append(path + [name])
+        complete[name] = result
+        return result
+
+    return {name: all_paths(name) for name in tree}
+
+
+def entries_from_paths(paths, start, all_branches=False):
     """Turn category paths into list entries: first level as name, the rest as sub.
 
-    A category filed in several branches (like 'Laser Weapon Users') is kept only once.
+    A category filed in several branches (like 'Laser Weapon Users' under Technology and
+    under Weapons) is kept only once, or with all_branches in every branch.
     """
     entries = {}
     seen_leaves = set()
     for path in sorted(drop_parent_paths(paths), key=len):
         rest = path[start:]
-        if not rest or path[-1] in seen_leaves:
+        if not rest or (path[-1] in seen_leaves and not all_branches):
             continue
         seen_leaves.add(path[-1])
         sub = ", ".join(rest[1:]) or None
@@ -631,6 +690,27 @@ def to_int(value, field, name):
         return int(value)
     print(f"Dropped {field} of {name}: {value!r}")
     return None
+
+
+# Real debuts for characters whose list entry is chapter 0 or episode 0 (the Strong World
+# specials): name -> fields to set. Chapter 0 itself stays for those only seen there.
+DEBUT_FIXES = {
+    "Curly Dadan": {"episode": 493},
+    "Portgas D. Rouge": {"episode": 459},
+    "Vista": {"episode": 462},
+    "Kong": {"chapter": 594, "episode": 511},
+    "Shiki": {"episode": 425},  # chapter 0 stays: in the manga only seen there
+    # Roger Pirates: first really seen with the whole crew in chapter and episode 966
+    "Doringo": {"chapter": 966, "episode": 966},
+    "Seagull Guns Nozdon": {"chapter": 966, "episode": 966},
+    "Sunbell": {"chapter": 966, "episode": 966},
+    "Taro": {"chapter": 966, "episode": 966},
+}
+
+
+def fix_debut(character):
+    """Replace a chapter 0 / episode 0 debut by the real one, see DEBUT_FIXES."""
+    character.update(DEBUT_FIXES.get(character["name"], {}))
 
 
 def clean_numbers(character):
@@ -658,8 +738,10 @@ def clean_debut_arc(character):
             entry = find_arc(character["chapter"], "chapters", ["cover"])
         if entry is None:
             entry = find_arc(character["chapter"], "chapters", ["main"])
+        if entry is None:
+            entry = find_arc(character["chapter"], "chapters", ["special"])  # chapter 0
 
-    # No arc by chapter (anime only, or chapter 0): try the episode
+    # No arc by chapter (anime only): try the episode
     if entry is None:
         episode = character["episode"]
         if episode is None and character["non_canon_type"] == "Filler":
@@ -1141,6 +1223,9 @@ def add_category_fields(character, categories, trees):
         keys.add(name)
 
     keys -= IGNORED_CATEGORIES.get(page, set())
+    for pattern, category in NAME_CATEGORIES:
+        if pattern.match(character["name"]):
+            keys.add(category)
 
     def paths(theme):
         found = []
@@ -1168,10 +1253,12 @@ def add_category_fields(character, categories, trees):
     character["transgender"] = transgender if gender or transgender else None
 
     # Races: the first level below 'Characters by Type' is the race
-    character["races"] = entries_from_paths(paths("races"), start=1)
+    character["races"] = move_race_entries(entries_from_paths(paths("races"), start=1))
 
     # Fighting styles: the top category itself is the first level
-    character["fighting_styles"] = entries_from_paths(paths("fighting_styles"), start=0)
+    # A fighting style the wiki files in two branches belongs to both (Bazooka Users are
+    # Gunmen and Explosive Users)
+    character["fighting_styles"] = entries_from_paths(paths("fighting_styles"), start=0, all_branches=True)
 
     # Haki
     haki = set()
@@ -1461,6 +1548,55 @@ def merge_non_canon_sources(characters):
             c["non_canon_source"] = None
 
 
+def add_group_parents(characters):
+    """Every affiliation and occupation gets the groups above it (groups.py), e.g.
+    Marines -> parents ['World Government']. The entry itself keeps its name and sub."""
+    for field, tree in [("affiliations", AFFILIATION_PARENTS), ("occupations", OCCUPATION_PARENTS)]:
+        for c in characters:
+            for entry in c[field] or []:
+                entry["parents"] = parents_of(entry["name"], tree)
+
+
+DEVIL_FRUIT_STYLE = "Devil Fruit Users"
+
+
+def add_devil_fruit_style(characters):
+    """Fighting with a devil fruit is a fighting style of its own: 'Devil Fruit Users'
+    with the class of the fruit below it (Paramecia, Zoan, Logia)."""
+    for c in characters:
+        classes = [c[f"devil_fruit_class{suffix}"] for suffix in ["", "_2"]]
+        for fruit_class in dict.fromkeys(x for x in classes if x):
+            entry = {"name": DEVIL_FRUIT_STYLE, "sub": fruit_class, "former": False, "notes": []}
+            c["fighting_styles"] = (c["fighting_styles"] or []) + [entry]
+
+
+# Strength of each kind of relationship; when two characters name each other
+# differently (allies and enemies), the stronger kind counts
+RELATIONSHIP_KIND_ORDER = ["family", "allies", "enemies", "other"]
+
+
+def add_relationships(characters, raw):
+    """Relationships in both directions: if Vivi names Cobra as family, Cobra also gets
+    Vivi as family. Each person once, with the strongest kind."""
+    known = {c["name"] for c in characters}
+    both = defaultdict(dict)  # name -> person -> kind
+    for name, entries in raw.items():
+        for entry in entries:
+            person, kind = entry["name"], entry["kind"]
+            if name not in known or person not in known:
+                continue
+            for a, b in [(name, person), (person, name)]:
+                old = both[a].get(b)
+                if old is None or RELATIONSHIP_KIND_ORDER.index(kind) < RELATIONSHIP_KIND_ORDER.index(old):
+                    both[a][b] = kind
+    for c in characters:
+        people = both.get(c["name"], {})
+        c["relationships"] = [
+            {"name": person, "kind": kind}
+            for person, kind in sorted(people.items(), key=lambda item: RELATIONSHIP_KIND_ORDER.index(item[1]))
+        ] or None
+
+
 def singularize_occupations(characters):
     """Turn 'Pirates' into 'Pirate' if the singular occurs elsewhere."""
     all_occupations = {
@@ -1521,6 +1657,7 @@ def clean():
     cover_stories = load_json(COVER_STORIES_FILE, {})
     categories = load_json(CATEGORIES_FILE, {})
     trees = load_json(CATEGORY_TREES_FILE, {})
+    trees["fighting_styles"] = complete_tree_paths(trees.get("fighting_styles", {}))
     blades = load_json(BLADES_FILE, [])
 
     merged = [merge_character(c, infoboxes) for c in characters]
@@ -1535,6 +1672,7 @@ def clean():
 
     for character in merged:
         clean_numbers(character)
+        fix_debut(character)
         fill_filler_episode(character)
         clean_debut_arc(character)
         clean_status(character)
@@ -1562,6 +1700,7 @@ def clean():
     add_cover_stories(merged, cover_stories)
     add_named_blades(merged, blades)
     build_place_paths(merged)
+    add_devil_fruit_style(merged)
     merge_occupations(merged)
     singularize_occupations(merged)
     split_occupations(merged)
@@ -1570,6 +1709,8 @@ def clean():
     merge_non_canon_sources(merged)
     for field in ["affiliations", "occupations"]:
         drop_unique_entries(merged, field)
+    add_group_parents(merged)
+    add_relationships(merged, load_json(RELATIONSHIPS_FILE, {}))
     add_display_names(merged)
     merged = [order_fields(c) for c in merged]
 

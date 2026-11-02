@@ -10,9 +10,10 @@ DEFAULT_SETTINGS = {
     "repulsion": 50.0,  # every point pushes every other point away
     "contrast": 3.0,  # band strength = similarity ** contrast, so strong bands dominate
     "min_distance": 15.0,  # points never get closer than this
-    "gravity": 0.03,  # pull towards the centre, keeps islands from drifting apart
+    "gravity": 0.025,  # pull towards the centre, keeps islands from drifting apart
     "repulsion_balance": 0.5,  # 0: similar points repel like any others, 1: bands cancel repulsion
     "group_balance": 0.5,  # 0: big groups pull harder, 1: every point pulls equally hard
+    "top_pull": 0.2,  # pull to the centre of the top group (sea, World Government ...), share of the band pull
 }
 
 # --- Settings: movement ---
@@ -82,24 +83,44 @@ def resolve_overlaps(positions, min_distance):
     min_squared = min_distance * min_distance
     for i in range(n):
         for ox in range(-1, 2):
-            for oy in range(-1, 2):
-                key = (cx[i] + ox) * columns + (cy[i] + oy)
-                start = np.searchsorted(sorted_keys, key)
-                end = np.searchsorted(sorted_keys, key + 1)
-                for k in range(start, end):
-                    j = order[k]
-                    if j <= i:
-                        continue
-                    dx = positions[i, 0] - positions[j, 0]
-                    dy = positions[i, 1] - positions[j, 1]
-                    distance_squared = dx * dx + dy * dy
-                    if distance_squared < min_squared:
-                        distance = np.sqrt(distance_squared) + 1e-6
-                        shift = 0.5 * (min_distance - distance) / distance
-                        positions[i, 0] += dx * shift
-                        positions[i, 1] += dy * shift
-                        positions[j, 0] -= dx * shift
-                        positions[j, 1] -= dy * shift
+            # The three cells of a column (cy - 1, cy, cy + 1) have consecutive keys,
+            # so one range search finds all of them at once
+            key = (cx[i] + ox) * columns + cy[i]
+            start = np.searchsorted(sorted_keys, key - 1)
+            end = np.searchsorted(sorted_keys, key + 2)
+            for k in range(start, end):
+                j = order[k]
+                if j <= i:
+                    continue
+                dx = positions[i, 0] - positions[j, 0]
+                dy = positions[i, 1] - positions[j, 1]
+                distance_squared = dx * dx + dy * dy
+                if distance_squared < min_squared:
+                    distance = np.sqrt(distance_squared) + 1e-6
+                    shift = 0.5 * (min_distance - distance) / distance
+                    positions[i, 0] += dx * shift
+                    positions[i, 1] += dy * shift
+                    positions[j, 0] -= dx * shift
+                    positions[j, 1] -= dy * shift
+
+
+@njit(fastmath=True, cache=True)
+def band_forces(positions, rows, cols, values, attraction, balance_strength):
+    """Every band pulls its two points together, in one loop over all bands.
+    Compiled to machine code: much faster than NumPy's big temporary arrays."""
+    forces = np.zeros_like(positions)
+    for k in range(rows.shape[0]):
+        i = rows[k]
+        j = cols[k]
+        dx = positions[j, 0] - positions[i, 0]
+        dy = positions[j, 1] - positions[i, 1]
+        distance_squared = dx * dx + dy * dy + 1.0  # same formula as the repulsion
+        pull = values[k] * (attraction + balance_strength / distance_squared)
+        forces[i, 0] += pull * dx
+        forces[i, 1] += pull * dy
+        forces[j, 0] -= pull * dx
+        forces[j, 1] -= pull * dy
+    return forces
 
 
 def mean_band_strength(rows, cols, values, n):
@@ -136,6 +157,9 @@ class Simulation:
         self.missing = {}
         # Single modes: group number of every character (-1: in no group)
         self.groups = {}
+        # Tree modes: memberships in top groups (seas, World Government ...),
+        # mode -> (characters, top group numbers, weights)
+        self.tops = {}
         for key in graph.files:
             if key.endswith("__rows"):
                 mode = key.removesuffix("__rows")
@@ -148,16 +172,18 @@ class Simulation:
                 self.missing[key.removesuffix("__missing")] = graph[key]
             elif key.endswith("__groups"):
                 self.groups[key.removesuffix("__groups")] = graph[key]
+            elif key.endswith("__top_members"):
+                mode = key.removesuffix("__top_members")
+                self.tops[mode] = (
+                    graph[f"{mode}__top_members"],
+                    graph[f"{mode}__top_numbers"],
+                    graph[f"{mode}__top_weights"],
+                )
 
         self.settings = dict(DEFAULT_SETTINGS)
 
-        # Random start positions inside a circle, no movement yet
-        rng = np.random.default_rng(seed)
-        angles = rng.uniform(0, 2 * np.pi, self.n)
-        radii = START_RADIUS * np.sqrt(rng.uniform(0, 1, self.n))
-        self.positions = np.column_stack([radii * np.cos(angles), radii * np.sin(angles)])
-        self.positions = self.positions.astype(np.float32)
-        self.velocities = np.zeros_like(self.positions)
+        self.rng = np.random.default_rng(seed)
+        self.shuffle()
 
         self.set_mode("overall")
         # At the very start everything may move fast, to untangle the random cloud
@@ -170,6 +196,7 @@ class Simulation:
         self.mode = mode
         self.rows, self.cols, self.raw_values = self.modes[mode]
         self.group = self.groups.get(mode)
+        self.top = self.tops.get(mode)
         self.apply_contrast()
 
         # Gravity pulls to the centre; characters without data gather aside instead,
@@ -180,6 +207,16 @@ class Simulation:
             self.anchors[lacking, 0] = NO_DATA_ANCHOR
 
         self.temperatures = np.full(self.n, MODE_SWITCH_TEMPERATURE, dtype=np.float32)
+
+    def shuffle(self):
+        """Throw all points to random places inside a circle and let them sort again."""
+        angles = self.rng.uniform(0, 2 * np.pi, self.n)
+        radii = START_RADIUS * np.sqrt(self.rng.uniform(0, 1, self.n))
+        positions = np.column_stack([radii * np.cos(angles), radii * np.sin(angles)])
+        self.positions = positions.astype(np.float32)
+        self.velocities = np.zeros_like(self.positions)
+        # Hot like at the start, so the cloud can untangle completely
+        self.temperatures = np.full(self.n, START_TEMPERATURE, dtype=np.float32)
 
     def reheat(self):
         """Let every point move again, e.g. when some got stuck on their way."""
@@ -249,18 +286,11 @@ class Simulation:
         Similar points also repel each other less: each band cancels part of the
         repulsion between its two points, according to its strength.
         """
-        diff = self.positions[self.cols] - self.positions[self.rows]
-        distance_squared = (diff ** 2).sum(axis=1) + 1.0  # same formula as the repulsion
-
-        attraction = self.settings["attraction"]
-        balance = self.settings["repulsion"] * self.settings["repulsion_balance"] / distance_squared
-        pull = (self.values * (attraction + balance))[:, None] * diff
-
-        forces = np.zeros_like(self.positions)
-        for axis in range(2):
-            forces[:, axis] += np.bincount(self.rows, weights=pull[:, axis], minlength=self.n)
-            forces[:, axis] -= np.bincount(self.cols, weights=pull[:, axis], minlength=self.n)
-        return forces
+        balance_strength = self.settings["repulsion"] * self.settings["repulsion_balance"]
+        return band_forces(
+            self.positions, self.rows, self.cols, self.values,
+            self.settings["attraction"], balance_strength,
+        )
 
     def group_attraction(self):
         """Every member of a group is pulled towards the centre of its group.
@@ -280,10 +310,31 @@ class Simulation:
         forces[members] = pull * (centres[groups] - self.positions[members])
         return forces
 
+    def top_attraction(self):
+        """Tree modes: everyone is pulled softly towards the centre of their top group, so
+        that e.g. the Grand Line stays one big area while Wano, Dressrosa ... form islands
+        inside it. Someone in two top groups is pulled to both, with half the strength each."""
+        forces = np.zeros_like(self.positions)
+        if self.top is None or len(self.top[0]) == 0:
+            return forces
+        members, tops, weights = self.top
+        total = np.bincount(tops, weights=weights)
+        centres = np.column_stack([
+            np.bincount(tops, weights=weights * self.positions[members, axis]) for axis in range(2)
+        ]) / np.maximum(total, 1e-9)[:, None]
+        pull = self.settings["attraction"] * self.group_strength * self.settings["top_pull"]
+        shift = pull * weights[:, None] * (centres[tops] - self.positions[members])
+        for axis in range(2):
+            forces[:, axis] = np.bincount(members, weights=shift[:, axis], minlength=self.n)
+        return forces
+
     def step(self):
         """Move every point one step. Returns the average speed, to see when it calms down."""
         gravity = self.settings["gravity"] * (self.positions - self.anchors)
-        forces = self.repulsion() + self.attraction() + self.group_attraction() - gravity
+        forces = (
+            self.repulsion() + self.attraction() + self.group_attraction() + self.top_attraction()
+            - gravity
+        )
 
         self.velocities = (self.velocities + forces) * DAMPING
 

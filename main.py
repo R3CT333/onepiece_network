@@ -23,6 +23,8 @@ TUNING_KEYS = {
     pygame.K_k: ("repulsion_balance", -0.1),
     pygame.K_o: ("group_balance", 0.1),
     pygame.K_p: ("group_balance", -0.1),
+    pygame.K_n: ("top_pull", 1.25),
+    pygame.K_m: ("top_pull", 1 / 1.25),
 }
 
 
@@ -62,6 +64,9 @@ def main():
                 elif event.key == pygame.K_r:
                     simulation.reheat()
 
+        if renderer.shuffle_requested:
+            renderer.shuffle_requested = False
+            simulation.shuffle()
         simulation.step()
 
         partners = []

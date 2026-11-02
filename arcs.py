@@ -82,6 +82,8 @@ ARCS = [
     arc("Post-War", "Summit War", "main", [(581, 597)], [(59, 61)],
         [(490, 491), (493, 516)]),
     arc("Toriko Crossover (Summit War)", "Summit War", "special", episodes=[(492, 492)]),
+    # Chapter 0 and Episode 0: the specials around the movie Strong World (late 2009)
+    arc("Strong World (Chapter 0)", "Summit War", "special", [(0, 0)], episodes=[(0, 0)]),
     # --- Fish-Man Island Saga ---
     arc("Return to Sabaody", "Fish-Man Island", "main", [(598, 602)], [(61, 61)], [(517, 522)]),
     arc("Fish-Man Island", "Fish-Man Island", "main", [(603, 653)], [(61, 66)],

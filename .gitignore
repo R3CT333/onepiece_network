@@ -229,3 +229,12 @@ data/similarity_graph.npz
 
 data/places.txt
 data/values_*.txt
+
+
+data/pages/
+data/samples/
+data/relationships_report.txt
+data/relationships_explore.txt
+data/chapter0.txt
+data/members_*.txt
+data/pages_failed.json

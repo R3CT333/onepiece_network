@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import re
@@ -19,6 +20,9 @@ COVER_STORIES_FILE = "data/cover_stories_raw.json"
 CATEGORIES_FILE = "data/categories_raw.json"
 CATEGORY_TREES_FILE = "data/category_trees_raw.json"
 BLADES_FILE = "data/blades_raw.json"
+PAGES_DIR = "data/pages"  # the full HTML of every character page, gzip compressed
+PAGES_FAILED_FILE = "data/pages_failed.json"
+RELATIONSHIPS_FILE = "data/relationships_raw.json"  # written by relationships.py
 
 REQUEST_DELAY = 0.5  # seconds between requests
 SAVE_EVERY = 50  # save progress after this many characters
@@ -85,6 +89,7 @@ def fetch_page_html(page):
         "action": "parse",
         "page": page,
         "prop": "text",
+        "redirects": 1,  # 'Kuina' -> 'Shimotsuki Kuina'
         "format": "json",
         "formatversion": "2",
     }
@@ -564,6 +569,82 @@ def scrape_famous_blades():
     print(f"Saved {len(blades)} blades")
 
 
+# --- Full pages ---
+
+
+def page_path(page):
+    """Where the HTML of a page is stored: 'Monkey_D._Luffy/Relationships' ->
+    data/pages/Monkey_D._Luffy_Relationships.html.gz"""
+    return os.path.join(PAGES_DIR, safe_filename(page) + ".html.gz")
+
+
+def load_page(page):
+    """The stored HTML of a page, or None if it was not downloaded."""
+    path = page_path(page)
+    if not os.path.exists(path):
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as file:
+        return file.read()
+
+
+def save_page(page, html):
+    with gzip.open(page_path(page), "wt", encoding="utf-8") as file:
+        file.write(html)
+
+
+def relationship_subpages(page, html):
+    """Links to separate relationship pages of this character, e.g.
+    'Monkey_D._Luffy/Relationships/Family' or 'Usopp/Personality_and_Relationships'."""
+    soup = BeautifulSoup(html, "html.parser")
+    found = []
+    for a in soup.find_all("a", href=True):
+        href = a["href"]
+        if not href.startswith("/wiki/"):
+            continue
+        target = unquote(href.removeprefix("/wiki/")).split("#")[0]
+        rest = target.removeprefix(page + "/")
+        if target != rest and "Relationships" in rest and target not in found:
+            found.append(target)
+    return found
+
+
+def scrape_pages():
+    """Download every character page and its relationship subpages, resuming where
+    the last run stopped. Pages are stored as files, so later steps can read them
+    again without downloading."""
+    os.makedirs(PAGES_DIR, exist_ok=True)
+    characters = load_json(CHARACTERS_FILE, [])
+    pages = list(dict.fromkeys(
+        page_name_from_url(c["url"]).split("#")[0] for c in characters if c["url"]
+    ))
+    failed = {}
+    todo = list(pages)
+    done = 0
+    while todo:
+        page = todo.pop(0)
+        html = load_page(page)
+        if html is None:
+            try:
+                html = fetch_page_html(page)
+                save_page(page, html)
+                time.sleep(REQUEST_DELAY)
+            except Exception as error:
+                failed[page] = str(error)
+                print(f"Failed: {page} ({error})")
+                continue
+        # Main characters keep their relationships on separate pages
+        for subpage in relationship_subpages(page.split("/")[0], html):
+            if subpage not in pages:
+                pages.append(subpage)
+                todo.append(subpage)
+        done += 1
+        if done % 100 == 0:
+            print(f"{done}/{len(pages)} pages done")
+
+    save_json(PAGES_FAILED_FILE, failed)
+    print(f"Stored {done} pages in {PAGES_DIR}, {len(failed)} failed")
+
+
 if __name__ == "__main__":
     # scrape_character_lists()  # done, see data/characters_raw.json
     # scrape_infoboxes()  # done, see data/infoboxes_raw.json
@@ -572,4 +653,5 @@ if __name__ == "__main__":
     # scrape_cover_stories()  # done, see data/cover_stories_raw.json
     # scrape_categories()  # done, see data/categories_raw.json
     # scrape_category_trees()  # done, see data/category_trees_raw.json
-    scrape_famous_blades()
+    # scrape_famous_blades()  # done, see data/blades_raw.json
+    scrape_pages()

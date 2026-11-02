@@ -67,7 +67,9 @@ HELP_LINES = [
     ("U / J", "gravity up / down"),
     ("I / K", "repulsion balance up / down"),
     ("O / P", "group balance up / down"),
+    ("N / M", "top group pull up / down"),
     ("R", "reheat, let points move again"),
+    ("X / Shuffle", "mix all points, sort anew"),
     ("H", "show / hide help"),
 ]
 
@@ -247,6 +249,9 @@ MODE_DETAILS = {
     "antagonist_sagas": ("Antagonist in", lambda c: join(c["antagonist_sagas"])),
     "non_canon_origin": ("Non-canon origin", format_non_canon),
     "voice_actors": ("Voice actors", lambda c: format_entries(c["japanese_voice_actors"]) or None),
+    "relationships": ("Relationships", lambda c: ", ".join(
+        f"{e['name']} ({e['kind']})" for e in (c["relationships"] or [])[:6]
+    ) + (" ..." if len(c["relationships"] or []) > 6 else "") or None),
     "live_action": ("Live action", lambda c: format_entries(c["live_action_actors"]) or None),
 }
 
@@ -345,13 +350,16 @@ LEGEND_LABELS = {
     "antagonist_sagas": lambda c: list(c["antagonist_sagas"] or []),
     "non_canon_origin": lambda c: [c["non_canon_source"] or c["non_canon_type"]] if c["non_canon_type"] else [],
     "voice_actors": lambda c: entry_names(c["japanese_voice_actors"]),
+    "relationships": lambda c: list(dict.fromkeys(e["kind"] for e in c["relationships"] or [])),
     "live_action": lambda c: ["has live-action actor"] if c["live_action_actors"] else [],
 }
 
 
 def entry_path(entry):
-    """'Grand Line (Paradise, Water 7)' -> ('Grand Line', 'Paradise', 'Water 7')."""
-    return tuple([entry["name"]] + [part.strip() for part in (entry["sub"] or "").split(",") if part.strip()])
+    """'Grand Line (Paradise, Water 7)' -> ('Grand Line', 'Paradise', 'Water 7');
+    groups start with their parents: ('World Government', 'Marines', 'G-5')."""
+    parts = [part.strip() for part in (entry["sub"] or "").split(",") if part.strip()]
+    return tuple(entry.get("parents", []) + [entry["name"]] + parts)
 
 
 # Modes whose values form a tree: mode -> function giving the paths of a character.
@@ -359,6 +367,10 @@ def entry_path(entry):
 TREE_LEGENDS = {
     "origin": lambda c: [entry_path(entry) for entry in c["origin"] or []],
     "residences": lambda c: [entry_path(entry) for entry in c["residences"] or []],
+    "affiliations": lambda c: [entry_path(entry) for entry in c["affiliations"] or []],
+    "races": lambda c: [entry_path(entry) for entry in c["races"] or []],
+    "fighting_styles": lambda c: [entry_path(entry) for entry in c["fighting_styles"] or []],
+    "occupations": lambda c: [entry_path(entry) for entry in c["occupations"] or []],
 }
 
 
@@ -418,6 +430,7 @@ class Renderer:
         self.search_index = 0  # which match is the current one
         self.selected = None
         self.show_help = False
+        self.shuffle_requested = False  # set by the shuffle button, handled in main
 
         self.show_legend = True
         self.legend_mode = None
@@ -439,6 +452,10 @@ class Renderer:
     @property
     def height(self):
         return self.screen.get_height()
+
+    def shuffle_button(self):
+        """The shuffle button, left of the help button."""
+        return pygame.Rect(self.width - 220, 10, 100, 30)
 
     def help_button(self):
         """The help button, always in the top right corner of the current window."""
@@ -656,6 +673,8 @@ class Renderer:
                     self.legend_click(event.pos)
                 elif self.help_button().collidepoint(event.pos):
                     self.show_help = not self.show_help
+                elif self.shuffle_button().collidepoint(event.pos):
+                    self.shuffle_requested = True
                 else:
                     # A click: select the point under the mouse, or clear the selection
                     self.selected = self.hovered()
@@ -677,6 +696,9 @@ class Renderer:
                 return True
             if event.key == pygame.K_h:
                 self.show_help = not self.show_help
+                return True
+            if event.key == pygame.K_x:
+                self.shuffle_requested = True
                 return True
             if event.key == pygame.K_l:
                 self.show_legend = not self.show_legend
@@ -804,7 +826,7 @@ class Renderer:
         items = self.filtered_legend()
 
         if self.is_tree_legend():
-            title = f"{len(self.legend_items)} places (+ opens, name highlights)"
+            title = f"{len(self.legend_items)} values (+ opens, name highlights)"
         else:
             title = f"{len(items)} of {len(self.legend_items)} values (click to highlight)"
         panel.blit(self.small_font.render(title, True, DIM_TEXT_COLOR), (10, 5))
@@ -877,7 +899,12 @@ class Renderer:
         self.screen.blit(panel, (10, self.height - 50 - panel.get_height()))
 
     def draw_help(self):
-        """The help button, and a small list of controls on the right side if it is open."""
+        """The shuffle and help buttons, and a small list of controls on the right side if open."""
+        shuffle = self.shuffle_button()
+        pygame.draw.rect(self.screen, BUTTON_COLOR, shuffle, border_radius=6)
+        label = self.font.render("Shuffle (X)", True, TEXT_COLOR)
+        self.screen.blit(label, label.get_rect(center=shuffle.center))
+
         button = self.help_button()
         pygame.draw.rect(self.screen, BUTTON_COLOR, button, border_radius=6)
         label = self.font.render("? Help (H)", True, TEXT_COLOR)
@@ -962,7 +989,8 @@ class Renderer:
             f"min distance {settings['min_distance']:.1f}   "
             f"gravity {settings['gravity']:.3f}   "
             f"balance {settings['repulsion_balance']:.1f}   "
-            f"groups {settings['group_balance']:.1f}"
+            f"groups {settings['group_balance']:.1f}   "
+            f"top {settings['top_pull']:.2f}"
         )
         self.screen.blit(self.font.render(tuning, True, TEXT_COLOR), (10, 32))
 
