@@ -5,6 +5,8 @@ Types: 'main' (manga and anime), 'filler' (anime only), 'special' (single anime
 episodes) and 'cover' (cover page stories that run parallel to main arcs).
 """
 
+from bisect import bisect_left
+
 PRE_TIMESKIP = "pre-timeskip"
 POST_TIMESKIP = "post-timeskip"
 
@@ -138,6 +140,34 @@ ARCS = [
     arc("Oni Child Yamato's Golden Harvest Surrogate Pilgrimage", None, "cover",
         [(1109, 1162)]),
 ]
+
+
+# --- Volumes ---
+
+# The last chapter of every volume, in order: volume 1 ends with chapter 8, volume 2
+# with chapter 17 ... Add a number when a new volume comes out.
+VOLUME_ENDS = [
+    8, 17, 26, 35, 44, 53, 62, 71, 81, 90,                          # 1-10
+    99, 108, 117, 126, 136, 145, 155, 166, 176, 186,                # 11-20
+    195, 205, 216, 226, 236, 246, 255, 264, 275, 285,               # 21-30
+    295, 305, 316, 327, 336, 346, 357, 367, 377, 388,               # 31-40
+    399, 409, 419, 430, 440, 449, 459, 470, 481, 491,               # 41-50
+    502, 512, 522, 532, 541, 551, 562, 573, 584, 594,               # 51-60
+    603, 614, 626, 636, 646, 656, 667, 678, 690, 700,               # 61-70
+    711, 721, 731, 742, 752, 763, 775, 785, 795, 806,               # 71-80
+    816, 827, 838, 848, 858, 869, 879, 889, 900, 910,               # 81-90
+    921, 931, 942, 953, 964, 974, 984, 994, 1004, 1015,             # 91-100
+    1025, 1035, 1046, 1055, 1065, 1076, 1088, 1100, 1110, 1121,     # 101-110
+    1133, 1144, 1155, 1166, 1179,                                   # 111-115
+]
+
+
+def volume_of(chapter):
+    """The volume a chapter is in, or None for chapter 0. Chapters after the last volume
+    belong to the next one, which is not out yet."""
+    if chapter is None or chapter < 1:
+        return None
+    return bisect_left(VOLUME_ENDS, chapter) + 1
 
 
 def in_ranges(number, ranges):

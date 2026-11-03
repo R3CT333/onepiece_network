@@ -34,7 +34,7 @@ BIRTHDAY_WIDTH = 30  # days
 # --- Settings: precomputed graph ---
 
 GRAPH_FILE = "data/similarity_graph.npz"
-TOP_K = 150  # strongest bands kept per character and mode
+TOP_K = 250  # strongest bands kept per character and mode
 WORKERS = None  # processor cores used for building the graph; None: all of them
 MIN_SIMILARITY = 0.01  # weaker bands are practically slack and dropped
 
@@ -97,6 +97,7 @@ FEATURE_DATA_FIELDS = {
     "non_canon_origin": ["non_canon_type"],
     "voice_actors": ["japanese_voice_actors"],
     "relationships": ["relationships"],
+    "appearances": ["arcs"],
     "live_action": ["live_action_actors"],
 }
 
@@ -182,6 +183,7 @@ OVERALL_WEIGHTS = {
     "live_action": 0.05,
     "named_blades": 0.2,
     "relationships": 0.25,
+    "appearances": 0.25,
 }
 
 # Strength of a relationship by its kind
@@ -341,6 +343,7 @@ class Similarity:
         self.actor_counts = Counter()
         self.haki_counts = Counter()
         self.antagonist_counts = Counter()
+        self.arc_counts = Counter()
         self.blade_grade_counts = Counter()
         self.category_counts = {field: Counter() for field in RARITY_FIELDS}
         self.transgender_count = 0
@@ -371,6 +374,7 @@ class Similarity:
             self.actor_counts.update({e["name"] for e in c["japanese_voice_actors"] or []})
             self.haki_counts.update(c["haki"] or [])
             self.antagonist_counts.update(c["antagonist_sagas"] or [])
+            self.arc_counts.update(c["arcs"] or [])
             self.blade_grade_counts.update({b["grade"] for b in c["named_blades"] or []})
 
             for field, counts in self.category_counts.items():
@@ -411,6 +415,7 @@ class Similarity:
             "voice_actors": self.voice_actors,
             "live_action": self.live_action,
             "relationships": self.relationships,
+            "appearances": lambda a, b: self.shared_values(a, b, "arcs", self.arc_counts),
         }
 
     def compare(self, a, b):

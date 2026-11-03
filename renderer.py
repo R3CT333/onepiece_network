@@ -4,6 +4,7 @@ import numpy as np
 import pygame
 from pygame import gfxdraw
 
+from arcs import ARCS
 from cleaner import MONTHS
 
 WIDTH, HEIGHT = 1400, 900  # start size of the window, it can be resized freely
@@ -246,6 +247,7 @@ MODE_DETAILS = {
     "affiliations": ("Affiliations", lambda c: format_entries(c["affiliations"]) or None),
     "occupations": ("Occupations", lambda c: format_entries(c["occupations"]) or None),
     "cover_stories": ("Cover stories", lambda c: join(c["cover_stories"])),
+    "appearances": ("Appearances", lambda c: (join(c["arcs"][:6]) + (" ..." if len(c["arcs"]) > 6 else "")) if c["arcs"] else None),
     "antagonist_sagas": ("Antagonist in", lambda c: join(c["antagonist_sagas"])),
     "non_canon_origin": ("Non-canon origin", format_non_canon),
     "voice_actors": ("Voice actors", lambda c: format_entries(c["japanese_voice_actors"]) or None),
@@ -355,6 +357,10 @@ LEGEND_LABELS = {
 }
 
 
+# Saga of every arc, for the arc legend: Saga > Arc; movies and specials go to 'Non-Canon'
+ARC_SAGAS = {entry["name"]: f"{entry['saga']} Saga" for entry in ARCS}
+
+
 def entry_path(entry):
     """'Grand Line (Paradise, Water 7)' -> ('Grand Line', 'Paradise', 'Water 7');
     groups start with their parents: ('World Government', 'Marines', 'G-5')."""
@@ -370,6 +376,7 @@ TREE_LEGENDS = {
     "affiliations": lambda c: [entry_path(entry) for entry in c["affiliations"] or []],
     "races": lambda c: [entry_path(entry) for entry in c["races"] or []],
     "fighting_styles": lambda c: [entry_path(entry) for entry in c["fighting_styles"] or []],
+    "appearances": lambda c: [(ARC_SAGAS.get(arc, "Non-Canon"), arc) for arc in c["arcs"] or []],
     "occupations": lambda c: [entry_path(entry) for entry in c["occupations"] or []],
 }
 

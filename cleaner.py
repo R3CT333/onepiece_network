@@ -5,12 +5,13 @@ from places import (
     IGNORED_PLACES, OTHER, PLACE_RENAMES, SPLIT_BY_CANON, TOP_LEVEL, is_known, path_to,
 )
 from groups import AFFILIATION_PARENTS, OCCUPATION_PARENTS, parents_of
-from arcs import ARCS, SAGA_PARTS, find_arc
+from arcs import ARCS, SAGA_PARTS, find_arc, volume_of
 from scraper import (
     BLADES_FILE,
     CATEGORIES_FILE,
     CATEGORY_TREES_FILE,
     RELATIONSHIPS_FILE,
+    HISTORY_FILE,
     CHARACTERS_FILE,
     COVER_STORIES_FILE,
     INFOBOXES_FILE,
@@ -388,12 +389,14 @@ FIELD_ORDER = [
     "year",
     "chapter",
     "episode",
+    "debut_volume",
     "debut_arc",
     "debut_arc_type",
     "debut_saga",
     "debut_part",
     "debut_on_cover",
     "cover_stories",
+    "arcs",
     "antagonist_sagas",
     "non_canon_type",
     "non_canon_number",
@@ -725,11 +728,20 @@ def fill_filler_episode(character):
         character["episode"] = character["non_canon_number"]
 
 
+def debut_volume(character, on_cover):
+    """The volume of the debut chapter, for canon characters only. Debuts in a cover story
+    are left out: which volume shows them is not clear (to be added by hand later)."""
+    if not character["canon"] or on_cover:
+        return None
+    return volume_of(character["chapter"])
+
+
 def clean_debut_arc(character):
-    """Find arc, saga and part of the debut from chapter or episode."""
+    """Find volume, arc, saga and part of the debut from chapter or episode."""
     debut = character.pop("debut") or ""
     on_cover = re.search(r"\(\s*cover", debut, re.IGNORECASE) is not None
     character["debut_on_cover"] = on_cover
+    character["debut_volume"] = debut_volume(character, on_cover)
 
     entry = None
     if character["chapter"] is not None:
@@ -1528,6 +1540,17 @@ def merge_occupations(characters):
         c["occupations"] = entries or None
 
 
+def common_source(source):
+    """The common name of a movie, game or special: 'WANTED' -> 'Wanted!',
+    'One Piece Premier Show 2018' -> 'One Piece Premier Show'."""
+    source = tidy_entry_text(source)
+    source = NON_CANON_SOURCE_MERGES.get(source, source)
+    for pattern, merged in NON_CANON_SOURCE_PATTERNS:
+        if pattern.match(source):
+            source = merged
+    return source
+
+
 def merge_non_canon_sources(characters):
     """'One Piece Premier Show 2018' -> 'One Piece Premier Show' and similar.
     A source only one character has is dropped; the legend then shows the type."""
@@ -1535,12 +1558,7 @@ def merge_non_canon_sources(characters):
         source = c["non_canon_source"]
         if source is None:
             continue
-        source = tidy_entry_text(source)
-        source = NON_CANON_SOURCE_MERGES.get(source, source)
-        for pattern, merged in NON_CANON_SOURCE_PATTERNS:
-            if pattern.match(source):
-                source = merged
-        c["non_canon_source"] = source
+        c["non_canon_source"] = common_source(source)
 
     counts = Counter(c["non_canon_source"] for c in characters if c["non_canon_source"])
     for c in characters:
@@ -1711,6 +1729,9 @@ def clean():
         drop_unique_entries(merged, field)
     add_group_parents(merged)
     add_relationships(merged, load_json(RELATIONSHIPS_FILE, {}))
+    history = load_json(HISTORY_FILE, {})
+    for c in merged:
+        c["arcs"] = history.get(c["name"]) or None  # the arcs a character takes part in
     add_display_names(merged)
     merged = [order_fields(c) for c in merged]
 

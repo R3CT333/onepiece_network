@@ -23,6 +23,7 @@ BLADES_FILE = "data/blades_raw.json"
 PAGES_DIR = "data/pages"  # the full HTML of every character page, gzip compressed
 PAGES_FAILED_FILE = "data/pages_failed.json"
 RELATIONSHIPS_FILE = "data/relationships_raw.json"  # written by relationships.py
+HISTORY_FILE = "data/history_raw.json"  # written by history.py
 
 REQUEST_DELAY = 0.5  # seconds between requests
 SAVE_EVERY = 50  # save progress after this many characters
@@ -592,10 +593,17 @@ def save_page(page, html):
         file.write(html)
 
 
-def relationship_subpages(page, html):
-    """Links to separate relationship pages of this character, e.g.
-    'Monkey_D._Luffy/Relationships/Family' or 'Usopp/Personality_and_Relationships'."""
-    soup = BeautifulSoup(html, "html.parser")
+# Separate pages a main character can have: '.../Relationships/Family', '.../History'
+SUBPAGE_WORDS = ("Relationships", "History")
+
+
+def character_subpages(page, html):
+    """Links to separate pages of this character about its relationships or history,
+    e.g. 'Monkey_D._Luffy/Relationships/Family' or 'Monkey_D._Luffy/History'."""
+    try:
+        soup = BeautifulSoup(html, "lxml")  # much faster, if installed
+    except Exception:
+        soup = BeautifulSoup(html, "html.parser")
     found = []
     for a in soup.find_all("a", href=True):
         href = a["href"]
@@ -603,13 +611,13 @@ def relationship_subpages(page, html):
             continue
         target = unquote(href.removeprefix("/wiki/")).split("#")[0]
         rest = target.removeprefix(page + "/")
-        if target != rest and "Relationships" in rest and target not in found:
+        if target != rest and any(word in rest for word in SUBPAGE_WORDS) and target not in found:
             found.append(target)
     return found
 
 
 def scrape_pages():
-    """Download every character page and its relationship subpages, resuming where
+    """Download every character page and its relationship and history subpages, resuming where
     the last run stopped. Pages are stored as files, so later steps can read them
     again without downloading."""
     os.makedirs(PAGES_DIR, exist_ok=True)
@@ -632,8 +640,8 @@ def scrape_pages():
                 failed[page] = str(error)
                 print(f"Failed: {page} ({error})")
                 continue
-        # Main characters keep their relationships on separate pages
-        for subpage in relationship_subpages(page.split("/")[0], html):
+        # Main characters keep their relationships and history on separate pages
+        for subpage in character_subpages(page.split("/")[0], html):
             if subpage not in pages:
                 pages.append(subpage)
                 todo.append(subpage)
