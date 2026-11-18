@@ -31,7 +31,7 @@ is needed to run the program. Only the graph has to be built once.
 | 3. Read the arcs, movies and specials each character appears in | `history.py` | `data/history_raw.json` |
 | 4. Clean and merge everything into one file | `cleaner.py` | `data/characters.json` |
 | 5. Compute similarities and keep the strongest bands per character | `similarity.py` | `data/similarity_graph.npz` |
-| 6. Simulate and draw the network | `main.py` | window |
+| 6. Simulate and draw the network | `main.py` (start), `simulation.py` (forces), `renderer.py` (drawing, legend, controls) | window |
 
 Helper data used by the cleaner:
 
