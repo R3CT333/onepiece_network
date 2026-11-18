@@ -10,7 +10,7 @@ DEFAULT_SETTINGS = {
     "repulsion": 50.0,  # every point pushes every other point away
     "contrast": 3.0,  # band strength = similarity ** contrast, so strong bands dominate
     "min_distance": 15.0,  # points never get closer than this
-    "gravity": 0.025,  # pull towards the centre, keeps islands from drifting apart
+    "gravity": 0.035,  # pull towards the centre, keeps islands from drifting apart
     "repulsion_balance": 0.5,  # 0: similar points repel like any others, 1: bands cancel repulsion
     "group_balance": 0.5,  # 0: big groups pull harder, 1: every point pulls equally hard
     "top_pull": 0.2,  # pull to the centre of the top group (sea, World Government ...), share of the band pull
