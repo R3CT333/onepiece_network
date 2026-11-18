@@ -2,7 +2,7 @@
 
 Status: work in progress. Features and data are still being added.
 
-A learning project that shows about 2,500 One Piece characters as a network. Characters
+A project that shows about 2,500 One Piece characters as a network. Characters
 that are similar to each other (crew, home island, race, fighting style, the arcs they
 appear in ...) pull together; everyone else pushes apart. The result is a map where
 groups of related characters form islands.
