@@ -15,7 +15,7 @@ All data comes from the [One Piece Wiki](https://onepiece.fandom.com).
 python -m venv .venv
 .venv\Scripts\activate            (Windows)
 pip install -r requirements.txt
-python similarity.py              (builds the graph, about 10 seconds)
+python similarity.py              (builds the graph)
 python main.py
 ```
 
